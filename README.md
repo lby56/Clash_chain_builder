@@ -1,6 +1,17 @@
 # Clash Chain Builder
 
-本分支支持[固定第二跳，自动切换多条中转线路](#固定第二跳自动切换多条中转线路)。默认分流和两个 AI 预设均包含 Google AI、Meta AI 和 Ping0 出口检测。
+**这是 [lby56 维护的功能分支](https://github.com/lby56/Clash_chain_builder/tree/feature/fixed-exit-failover)**，由 [chuali-zi/Clash_chain_builder](https://github.com/chuali-zi/Clash_chain_builder) Fork 而来，沿用上游 [MIT 许可证](./LICENSE)。[上游基线](https://github.com/chuali-zi/Clash_chain_builder/tree/0c299a4af59dd4a74137a5cab42c83915a262784) 已支持两跳构建、命令行向导、自动第一跳、Google 基础规则、出口验证和 Clash for Windows 兼容输出。
+
+**这个分支增加了什么**
+
+- **[固定第二跳，多线路切换](#固定第二跳自动切换多条中转线路)**　自选中转节点和数量，按主备顺序切换，或按完整两跳延迟择优。所有候选共用一个 SOCKS5 落地。
+- **[中文桌面界面](#桌面界面与订阅管理)**　支持双击和带参数启动、节点筛选与测速、本地 YAML 编辑、保存后导入 Clash Verge。保留原有命令行入口。
+- **[本地文件管理](#文件管理与防止覆盖)**　搜索、复制、改名、编辑或导入配置。同名文件自动编号，保留原件。
+- **两类订阅独立管理**　机场链接和落地 IP 订阅可分别命名、加密保存、切换和删除。支持从多个 SOCKS5 落地中指定一个。
+- **可选出口验证**　可逐条核对公网 IPv4。检测站无响应时可重试或跳过验证，界面会标明未验证。
+- **分流扩展**　补充 Google AI 域名，加入 Meta AI 和 Ping0 分流，增加 Ping0 的 IPv4 备用查询接口。
+
+[下载本分支 ZIP](https://github.com/lby56/Clash_chain_builder/archive/refs/heads/feature/fixed-exit-failover.zip) · [桌面使用说明](#桌面界面与订阅管理) · [命令行参数](#cli-参数)
 
 用机场订阅节点做**第一跳（中转）**，用购买的 SOCKS5 落地做**第二跳**，一键生成可导入 [Clash Verge](https://github.com/clash-verge-rev/clash-verge-rev) / [mihomo](https://github.com/MetaCubeX/mihomo) 的链式 YAML；加 `--target cfw` 可生成原版 Clash for Windows 的兼容配置。
 
@@ -25,7 +36,10 @@ License: [MIT](./LICENSE)（可自由使用、修改、分发）。
 
 - [功能一览](#功能一览)
 - [环境要求](#环境要求)
+- [桌面界面与订阅管理](#桌面界面与订阅管理)
+- [文件管理与防止覆盖](#文件管理与防止覆盖)
 - [快速开始](#快速开始)
+- [固定第二跳，自动切换多条中转线路](#固定第二跳自动切换多条中转线路)
 - [Clash for Windows 兼容模式](#clash-for-windows-兼容模式)
 - [第二跳凭证格式](#第二跳凭证格式)
 - [规则预设与 config/](#规则预设与-config)
@@ -60,6 +74,7 @@ License: [MIT](./LICENSE)（可自由使用、修改、分发）。
 | uv | 包与虚拟环境（[安装](https://docs.astral.sh/uv/getting-started/installation/)） |
 | Python | 3.9+（`uv sync` 按 `.python-version` 准备，推荐 3.12） |
 | 依赖 | `uv sync`（`pyyaml` / `requests` / `rich`；开发含 pytest） |
+| 桌面界面（可选） | `uv sync --extra gui` 安装 PySide6，建议使用项目指定的 Python 3.12。命令行不需要 Qt |
 | mihomo | 装了 Clash Verge / mihomo 即可，自动定位（见下），实在找不到再设 `MIHOMO_BIN` |
 | CFW（可选） | `--target cfw` 使用 Clash Premium；便携安装可用 `CFW_BIN` / `--cfw-core` 指定内核 |
 | 系统 | Windows / macOS / Linux；测速与验证需要能启动内核 |
@@ -94,6 +109,70 @@ clash 不会被误选）：
 uv run python -m chain_builder find-core          # 显示选中的内核、来源、版本
 uv run python -m chain_builder find-core --all    # 列出所有候选及其可用性
 ```
+
+---
+
+## 桌面界面与订阅管理
+
+**Windows** 安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 后，解压整个项目，双击根目录的 `启动图形界面.cmd`。第一次启动会安装图形依赖。也可在项目目录用 PowerShell 启动。
+
+```powershell
+# 打开图形界面
+uv run --frozen --extra gui python -m chain_builder gui
+
+# 预填 5 个中转节点，按两跳延迟择优，每 30 秒检测一次
+uv run --frozen --extra gui python -m chain_builder gui --hop1-count 5 --strategy url-test --check-interval 30
+
+# 保留终端向导
+uv run python -m chain_builder
+
+# 纯命令行构建。两个环境变量分别存放机场和 IP 订阅链接
+uv run python -m chain_builder build --url "$env:AIRPORT_URL" --hop2-url "$env:EXIT_URL" --hop2-index 1 --hop1-count 3
+```
+
+`--gui` 也能打开窗口。命令行参数可能出现在终端历史或进程列表中，敏感链接建议直接在窗口中填写。
+
+![使用示例节点的桌面界面](./img/desktop.png)
+
+### 选择、保存和使用订阅
+
+1. **机场**　在「订阅地址」粘贴 Clash 订阅并点「加载」，也可点「导入本地 YAML」读取其中的 `proxies` 节点。
+2. **落地**　在「第二跳」粘贴 IP 订阅并点「获取」。如果包含多个 SOCKS5 落地，选择其中一个固定使用。也可直接填写 `地址:端口:账号:密码`。IP 订阅需返回带账号密码的 SOCKS5 数据，支持每行一条的文本、Base64 文本、JSON 和 Clash `proxies` 列表。仅返回公网 IP 的查询链接无法提供 SOCKS5 凭证。
+3. **保存**　点「我的订阅」，在机场和 IP 订阅对应的行分别点「保存」并命名。下次启动可分别从下拉框选取，再点「使用当前选择」。同名保存会询问是否更新，删除前也会确认。只保存主动选择的记录。
+4. **选线路**　按主备顺序点选节点，或筛选后指定数量并点「选取前 N 个」。测速超时仍可手动选取。在「高级设置」可关闭自动测速、修改保存目录或探测间隔。
+5. **生成**　点「生成 YAML」。默认写到 `output/`，遇到同名配置时自动保存为带编号的新文件。
+
+Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBuilder\subscriptions.bin`。macOS 使用系统钥匙串，Linux 需要 Secret Service。系统安全存储不可用时无法保存订阅。**生成的 YAML 包含明文节点凭据**，请勿上传或分享。
+
+### 如何填写出口 IP
+
+「指定出口 IPv4」填的是目标网站应看到的公网 IPv4。只有网关地址或不确定实际出口时，通常留空即可。启用验证时优先使用指定值，其次使用落地凭证中的出口提示，再以第一条线路的实测结果为准。指定值用于核对，无法让服务商分配该 IP。
+
+- 默认开启「生成前验证出口 IP」。无法读取 IP 时，窗口提供「重试」「跳过验证并生成」「返回修改」。终端向导也可重试、跳过或取消。若已测到 IP 不一致，验证会报错。
+- 可预先取消勾选，或在命令行加 `--no-verify`。这会跳过公网 IP 和故障闭锁实测，保留相同的 SOCKS5 设置。自动文件名会带 `_unverified`。指定 `--name` 或 `--out` 时沿用自定义名称。
+- `--no-latency` 控制第一跳测速。脚本中希望两项都跳过时，给 `build` 同时加 `--no-latency --no-verify`。显式 `--exit-ip` 需要验证。
+
+### 文件管理与防止覆盖
+
+点主窗口底部的「文件管理」查看输出目录中的 `.yaml` 和 `.yml`。文件按修改时间排序，可搜索文件名、切换目录、刷新（`F5`）或点「打开目录」进入文件夹。
+
+![使用示例文件的管理窗口](./img/file-manager.png)
+
+| 操作 | 已有文件如何处理 |
+|------|------------------|
+| 生成、创建副本、另存为 | 同名时依次保存为 `美国.yaml`、`美国 (2).yaml`、`美国 (3).yaml`。两个窗口同时生成也会分开保存 |
+| 双击编辑，按 `Ctrl+S` | 更新当前文件。如果打开后被其他程序修改，保存前会询问是否覆盖 |
+| 重命名（`F2`） | 名称冲突时拒绝覆盖，保留两份文件 |
+| 移到回收站 | 需确认，仅处理选中的本地文件。无法使用回收站时保留文件 |
+| 导入 Clash Verge | 使用选中的文件，无需重新生成。更改本地文件不会修改已导入的配置 |
+
+终端向导和 `build` 默认也会自动编号，包括指定 `--out` 或 `--name` 的情况。脚本请读取实际输出路径。确实需要固定路径并覆盖旧版本时，使用 `build --overwrite`。
+
+### 编辑和导入
+
+- 随时点「编辑文件」或按 `Ctrl+O` 打开编辑器。生成后默认打开最近保存的文件，也可打开其他 YAML。支持检查语法（`Ctrl+Enter`）、保存（`Ctrl+S`）和另存为（`Ctrl+Shift+S`）。语法检查无法判断线路是否可用。
+- 对于 mihomo 配置，生成后点「导入 Clash Verge」，或在编辑器点「保存并导入 Verge」。工具通过 [Clash Verge 的 URL 协议](https://github.com/clash-verge-rev/clash-verge-rev.github.io/blob/main/docs/guide/url_schemes.md) 发起导入。请在客户端确认并选用配置。
+- 文件通过本机 `127.0.0.1` 的一次性随机地址传递，读取后关闭，最长等待 60 秒。导入的配置不会自动同步本地修改，后续更新需重新导入。若客户端未注册协议，可点「文件管理」→「打开目录」手动导入文件。
 
 ---
 
@@ -144,7 +223,7 @@ uv run python -m chain_builder --hop1 "日本 A" --hop1 "日本 B" --exit-ip 203
 | `--strategy url-test` | 按整条链路的延迟选择，设置 100 毫秒容差，减少小幅波动引起的切换 |
 | `--check-interval 30` | 每 30 秒探测所有候选线路，空闲时也检测。节点越多，探测流量越多 |
 | `--check-timeout 5000` | mihomo 单次探测超时 5000 毫秒。CFW 使用内核自带超时 |
-| `--exit-ip IPv4` | 每条线路都要实测为这个公网 IPv4，验证失败时停止写入。网关地址和公网出口可以不同 |
+| `--exit-ip IPv4` | 核对每条线路的公网 IPv4，发现不一致时停止写入。网关地址和公网出口可以不同 |
 
 **如何判断切换成功**
 
@@ -152,7 +231,7 @@ uv run python -m chain_builder --hop1 "日本 A" --hop1 "日本 B" --exit-ip 203
 
 **固定出口的边界**
 
-- 构建时逐条强制选路检测 IPv4。优先使用 `--exit-ip` 或凭证里的出口提示，未指定时以第一条实测结果为准。任一线路无法验证或 IP 不一致，都会停止生成。指定出口时不能同时使用 `--no-verify`。
+- 默认逐条选路核对公网 IPv4。无法取得 IP 时可[选择跳过验证](#如何填写出口-ip)，此时只能确定落地配置相同。脚本模式 `build` 验证失败会报告错误，避免在无人值守时放宽出口要求。
 - 导入后，[自动回退](https://wiki.metacubex.one/config/proxy-groups/fallback/)或[延迟择优](https://wiki.metacubex.one/config/proxy-groups/url-test/)只会在共用该落地的完整线路之间选择。所有线路都断开时，`CHAIN` 流量会失败。分流模式中原本就走 `HOP1` 的其他流量独立选路，国内直连规则保留。
 - 运行时的健康检查只测可达性和延迟，不会持续比对公网 IP。请使用固定出口的 SOCKS5 服务。轮换 IP、按中转来源分配不同出口或粘性会话到期的服务都可能改变公网 IP。需要所有业务走指定出口时，请加 `--full-chain`。
 - 生成的 YAML 含节点和落地凭据，请勿上传。多线路默认文件名增加 `_failover`。订阅更新后需重新生成。原有 `full-chain-auto` 单独使用时保留原逻辑，加 `--hop1-count` 或多次指定 `--hop1` 才启用完整链路的自动切换。
@@ -404,7 +483,9 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `--cfw-core` / `CFW_BIN` | CFW 的 Clash Premium 内核文件路径 |
 | `--cfw-dns-port` | CFW 本机 DoH 隧道端口，默认 `10554`；端口冲突时修改并重新生成 |
 | `--url` | 机场订阅 URL |
-| `--hop2` | 第二跳凭证字符串 |
+| `--hop2` | 第二跳凭证字符串，与 `--hop2-url` 二选一 |
+| `--hop2-url` / `--hop2-index` | IP 订阅链接和落地序号（从 1 开始）。命令行遇到多个落地时需指定序号 |
+| `--gui` | 打开桌面界面，可使用相同的构建参数预填 |
 | `--hop1` | 按名称精确匹配，重复使用可指定多个中转节点 |
 | `--hop1-count`、`--strategy`、`--check-interval`、`--check-timeout`、`--exit-ip` | 见[多线路参数与示例](#固定第二跳自动切换多条中转线路) |
 | `--filter` | 节点名过滤关键字（如 `日本` / `jp`） |
@@ -416,17 +497,18 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `--rules-file` | 追加自定义规则（每行一条，需已含策略名） |
 | `--name` | 输出文件名（写到 `--out-dir`，默认 `./output`；可省略 `.yaml`） |
 | `--out` / `--out-dir` | 完整输出路径（优先于 `--name`） / 输出目录 |
+| `build --overwrite` | 仅脚本构建可显式允许替换同名文件，默认自动编号 |
 | `--no-latency` | 跳过生成时的机场测速；自动模式导入后仍会由 mihomo 定期测速 |
-| `--no-verify` | 跳过临时内核出口验证（不推荐） |
+| `--no-verify` | 跳过公网出口与故障闭锁实测，不能和 `--exit-ip` 同用 |
 | `MIHOMO_BIN` | 环境变量，指定 mihomo / verge-mihomo 路径（自动定位失败时才需要） |
 
-子命令：`wizard`（默认）、`build`、`parse-hop2`、`presets`、`show-ruleset`、`plugins`、`find-core`。
+子命令：`wizard`（默认）、`gui`、`build`、`parse-hop2`、`presets`、`show-ruleset`、`plugins`、`find-core`。
 
 ---
 
 ## 输出与导入
 
-1. 打开 Clash Verge → **Profiles** → 导入刚生成的 YAML  
+1. 在图形界面点「导入 Clash Verge」，或打开 Clash Verge → **Profiles** → 手动导入刚生成的 YAML
 2. 选中该配置。全链：在 Verge 里 **切全局、开 TUN、代理列表选 CHAIN**（配置不写死 TUN）。分流：按习惯开系统代理 / TUN，规则会把 AI 送进 CHAIN  
 3. 策略组含义：  
    - **CHAIN**：第二跳链式；分流配置故障时回落 REJECT，全链配置故障时连接失败
@@ -455,8 +537,15 @@ clash/
 ├── LICENSE                 # MIT
 ├── pyproject.toml          # 依赖与项目元数据（uv）
 ├── uv.lock
+├── 启动图形界面.cmd        # Windows 双击启动
 ├── chain_builder/          # 主程序
 │   ├── cli.py              # 命令行 / 向导
+│   ├── desktop*.py         # 桌面界面、文件管理、编辑器和后台任务
+│   ├── output_files.py     # 同名配置自动编号
+│   ├── subscriptions.py    # SOCKS5 落地订阅解析
+│   ├── local_store.py      # 订阅加密存储
+│   ├── verge_import.py     # 本机一次性传递配置
+│   ├── failover.py         # 固定落地的多线路切换
 │   ├── hop2.py             # 第二跳凭证解析
 │   ├── fetch.py            # 订阅拉取
 │   ├── tui.py              # 节点选择 + 测速

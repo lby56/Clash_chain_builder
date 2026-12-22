@@ -6,6 +6,7 @@ build/
 .venv/
 venv/
 output/*.yaml
+output/*.yml
 !output/.gitkeep
 *.log
 .DS_Store

@@ -21,10 +21,12 @@ from .failover import Failover, validate_candidates
 from .fetch import fetch_and_parse
 from .geo import lookup_country, output_filename, sanitize_output_name
 from .hop2 import parse_hop2
+from .output_files import save_output
 from .plugins.registry import list_plugins
 from .ruleset import load_all_packs, load_all_presets
 from .tui import filter_proxies, measure_latencies, pick_hop1
-from .verify import validate_config_file, verify_chain, verify_fixed_exit
+from .subscriptions import subscription_exit
+from .verify import ExitUnavailable, validate_config_file, verify_chain, verify_fixed_exit
 
 console = Console()
 DEFAULT_OUT_DIR = Path(__file__).resolve().parent.parent / "output"
@@ -41,6 +43,8 @@ def resolve_output_path(args: argparse.Namespace, exit_ip: str, country: str) ->
     suffix = preset if preset in {"full-chain", "full-chain-auto"} else None
     if getattr(args, "failover", None):
         suffix = f"{suffix}_failover" if suffix else "failover"
+    if getattr(args, "no_verify", False):
+        suffix = f"{suffix}_unverified" if suffix else "unverified"
     if getattr(args, "target", "mihomo") == "cfw":
         suffix = f"{suffix}_cfw" if suffix else "cfw"
     return out_dir / output_filename(exit_ip, country, suffix=suffix)
@@ -152,7 +156,9 @@ def _prepare_cfw_nodes(proxies: list[dict], args: argparse.Namespace) -> list[di
     return nodes
 
 
-def _prepare_hop1(proxies: list[dict], args: argparse.Namespace) -> tuple[dict, list[dict] | None]:
+def _prepare_hop1(
+    proxies: list[dict], args: argparse.Namespace, *, interactive: bool = False,
+) -> tuple[dict, list[dict] | None]:
     extra = {}
     if getattr(args, "target", "mihomo") == "cfw":
         proxies = _prepare_cfw_nodes(proxies, args)
@@ -180,13 +186,23 @@ def _prepare_hop1(proxies: list[dict], args: argparse.Namespace) -> tuple[dict, 
             raise ValueError(f"--hop1-count 应为 1 到 {len(candidates)}")
         if not args.no_latency:
             console.print(f"[cyan]测速选取 {count} 条中转线路…[/]")
-            delays = measure_latencies(candidates, **extra)
+            try:
+                delays = measure_latencies(candidates, **extra)
+            except Exception:
+                if not interactive:
+                    raise
+                delays = {}
+            available = sum(delays.get(p["name"]) is not None for p in candidates)
+            if available < count:
+                message = f"测速成功的节点只有 {available} 个"
+                if not interactive:
+                    raise ValueError(f"{message}，请减少数量或重新测速")
+                choice = _prompt(f"{message}。1 = 用未测通的节点补足，2 = 取消", "2")
+                if choice != "1":
+                    raise SystemExit("已取消")
             candidates = sorted(
-                (p for p in candidates if delays.get(p["name"]) is not None),
-                key=lambda p: delays[p["name"]],
+                candidates, key=lambda p: (delays.get(p["name"]) is None, delays.get(p["name"])),
             )
-            if len(candidates) < count:
-                raise ValueError(f"测速成功的节点只有 {len(candidates)} 个，请减少数量或重新测速")
         chosen = candidates[:count]
     elif not auto:
         chosen = pick_hop1(candidates, skip_latency=args.no_latency, **extra)
@@ -229,17 +245,17 @@ def _prepare_hop1(proxies: list[dict], args: argparse.Namespace) -> tuple[dict, 
     return selected, candidates
 
 
-def _build_profile(args, hop1, hop1_candidates, hop2):
+def _build_profile(args, hop1, hop1_candidates, hop2, *, progress=None):
     ruleset, plugins, label, match_default, strict, custom = _resolve_build_rules(args)
 
     if args.no_verify:
-        if args.exit_ip or hop2.exit_ip_hint:
-            raise ValueError("指定出口 IP 时不能使用 --no-verify")
+        if args.exit_ip:
+            raise ValueError("--exit-ip 用于核验，使用 --no-verify 时请去掉 --exit-ip")
         effective, exit_ip = hop2, (hop2.exit_ip_hint or hop2.server)
         console.print("[yellow]已跳过出口验证，仅固定 SOCKS5 配置，未核实公网 IP[/]")
     elif args.failover or args.exit_ip or hop2.exit_ip_hint:
         effective, exit_ip = verify_fixed_exit(
-            hop1_candidates or [hop1], hop2, expected_ip=args.exit_ip, **_core_kwargs(args)
+            hop1_candidates or [hop1], hop2, expected_ip=args.exit_ip, progress=progress, **_core_kwargs(args)
         )
     else:
         effective, exit_ip, _ = verify_chain(hop1, hop2, **_core_kwargs(args))
@@ -295,10 +311,10 @@ def cmd_wizard(args: argparse.Namespace) -> None:
     if not url:
         raise SystemExit("需要订阅 URL")
 
-    hop2_raw = args.hop2 or _prompt(
-        "第二跳凭证（任意顺序: ip/host port user pass）"
-    )
-    hop2 = parse_hop2(hop2_raw)
+    if args.hop2_url:
+        hop2 = subscription_exit(args.hop2_url, args.hop2_index)
+    else:
+        hop2 = parse_hop2(args.hop2 or _prompt("第二跳凭证（任意顺序: ip/host port user pass）"))
     console.print(
         f"[dim]解析结果:[/] server={hop2.server} port={hop2.port} "
         "user=*** pass=***"
@@ -310,21 +326,30 @@ def cmd_wizard(args: argparse.Namespace) -> None:
     proxies = data["proxies"]
     console.print(f"共 [green]{len(proxies)}[/] 个节点")
 
-    hop1, hop1_candidates = _prepare_hop1(proxies, args)
+    hop1, hop1_candidates = _prepare_hop1(proxies, args, interactive=True)
 
     if args.failover and not (args.no_verify or args.exit_ip or hop2.exit_ip_hint):
         args.exit_ip = _prompt("指定公网出口 IPv4（留空以第一条实测出口为准）") or None
-    cfg, effective, exit_ip, label, match_default, strict = _build_profile(
-        args, hop1, hop1_candidates, hop2
-    )
+    while True:
+        try:
+            cfg, effective, exit_ip, label, match_default, strict = _build_profile(
+                args, hop1, hop1_candidates, hop2
+            )
+            break
+        except ExitUnavailable:
+            choice = _prompt("无法读取出口 IP。1 = 重试，2 = 跳过验证并生成，3 = 取消", "1")
+            if choice == "2":
+                args.no_verify = True
+                args.exit_ip = None
+            elif choice != "1":
+                return
 
-    country = lookup_country(exit_ip)
+    country = "UNKNOWN" if args.no_verify else lookup_country(exit_ip)
     out_path = resolve_output_path(args, exit_ip, country)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
 
     msg = validate_config_file(cfg, **_core_kwargs(args))
     console.print(f"[dim]{args.target} -t:[/] {msg}")
-    out_path.write_text(dump_yaml(cfg), encoding="utf-8")
+    out_path = save_output(out_path, dump_yaml(cfg).encode("utf-8"))
 
     rule_count = len(cfg.get("rules") or [])
     chain_summary = (
@@ -333,10 +358,11 @@ def cmd_wizard(args: argparse.Namespace) -> None:
         "CHAIN = 仅第二跳（第二跳故障即断）" if is_full else
         "CHAIN = fallback[hop2, REJECT]（第二跳故障即断）"
     )
+    display_exit = "未验证" if args.no_verify else f"{exit_ip} ({country})"
     console.print(Panel.fit(
         f"[green]已写入[/] {out_path}\n"
         f"hop1 = {'自动切换' if hop1_candidates is not None else hop1.get('name')}\n"
-        f"hop2 = {effective.server}:{effective.port} → 出口 {exit_ip} ({country})\n"
+        f"hop2 = {effective.server}:{effective.port} → 出口 {display_exit}\n"
         f"规则源 = {label} | 规则数 = {rule_count}\n"
         f"MATCH → {match_default} | 严格全隧道 = {'开' if strict else '关（分流）'}\n"
         f"{chain_summary}",
@@ -353,22 +379,21 @@ def cmd_wizard(args: argparse.Namespace) -> None:
 def cmd_build(args: argparse.Namespace) -> None:
     """Non-interactive build (for scripting)."""
     apply_mode_flags(args)
-    if not args.url or not args.hop2:
-        raise SystemExit("build 需要 --url 与 --hop2")
+    if not args.url or not (args.hop2 or args.hop2_url):
+        raise SystemExit("build 需要 --url 和 --hop2 或 --hop2-url")
 
-    hop2 = parse_hop2(args.hop2)
+    hop2 = subscription_exit(args.hop2_url, args.hop2_index) if args.hop2_url else parse_hop2(args.hop2)
     data = fetch_and_parse(args.url)
     hop1, hop1_candidates = _prepare_hop1(data["proxies"], args)
 
     cfg, _, exit_ip, label, _, _ = _build_profile(args, hop1, hop1_candidates, hop2)
     msg = validate_config_file(cfg, **_core_kwargs(args))
     console.print(f"{args.target} -t: {msg}")
-    country = lookup_country(exit_ip)
+    country = "UNKNOWN" if args.no_verify else lookup_country(exit_ip)
     out_path = resolve_output_path(args, exit_ip, country)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(dump_yaml(cfg), encoding="utf-8")
+    out_path = save_output(out_path, dump_yaml(cfg).encode("utf-8"), overwrite=args.overwrite)
     console.print(
-        f"Wrote {out_path}  exit={exit_ip} ({country})  rules={label}  n={len(cfg['rules'])}"
+        f"Wrote {out_path}  exit={'unverified' if args.no_verify else exit_ip} ({country})  rules={label}  n={len(cfg['rules'])}"
     )
 
 
@@ -484,12 +509,24 @@ def cmd_show_ruleset(args: argparse.Namespace) -> None:
             console.print(f"  … 另有 {len(ruleset.rules) - args.head} 条")
 
 
+def cmd_gui(args: argparse.Namespace) -> None:
+    # Import Qt only when requested. Headless scripts need no GUI installation.
+    try:
+        from .desktop import launch
+    except ModuleNotFoundError as exc:
+        if exc.name and exc.name.startswith(("PySide6", "shiboken6")):
+            raise RuntimeError("请在项目目录运行 uv sync --extra gui 安装图形界面") from exc
+        raise
+    launch(apply_mode_flags(args))
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="chain-builder",
         description="机场订阅 + 第二跳 SOCKS5 → mihomo / Clash for Windows 链式配置",
     )
     ap.add_argument("--version", action="version", version=__version__)
+    ap.add_argument("--gui", action="store_true", help="打开桌面界面，用同一组参数预填设置")
     sub = ap.add_subparsers(dest="cmd")
 
     def add_common(p: argparse.ArgumentParser) -> None:
@@ -500,7 +537,10 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--cfw-dns-port", type=int, default=10554 if p is ap else argparse.SUPPRESS,
                        help="CFW 本机 DoH 隧道端口（默认 10554）")
         p.add_argument("--url", help="机场订阅 URL")
-        p.add_argument("--hop2", help="第二跳凭证（任意顺序）")
+        exits = p.add_mutually_exclusive_group()
+        exits.add_argument("--hop2", help="第二跳凭证（任意顺序）")
+        exits.add_argument("--hop2-url", help="返回 SOCKS5 凭证的 IP 订阅链接")
+        p.add_argument("--hop2-index", type=int, help="IP 订阅中的落地序号，从 1 开始")
         selection = p.add_mutually_exclusive_group()
         selection.add_argument("--hop1", action="append", help="精确节点名，可重复指定，按输入顺序切换")
         selection.add_argument("--hop1-count", type=int, help="自动选择前 N 个中转节点，默认按延迟排序")
@@ -545,8 +585,12 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--out", help="输出文件路径（最高优先，覆盖 --name 与默认命名）")
         p.add_argument("--name", help="输出文件名（不含目录；默认目录 ./output）")
         p.add_argument("--out-dir", help="输出目录（默认 ./output）")
-        p.add_argument("--no-latency", action="store_true", help="TUI 不测延迟")
+        p.add_argument("--no-latency", action="store_true", help="跳过生成前的中转节点测速")
         p.add_argument("--no-verify", action="store_true", help="跳过临时内核验证")
+
+    gui = sub.add_parser("gui", help="打开桌面界面（支持预填构建参数）")
+    add_common(gui)
+    gui.set_defaults(func=cmd_gui)
 
     w = sub.add_parser("wizard", help="交互向导（默认）")
     add_common(w)
@@ -554,6 +598,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     b = sub.add_parser("build", help="构建配置（可脚本化）")
     add_common(b)
+    b.add_argument("--overwrite", action="store_true", help="明确允许覆盖同名配置，默认另存为带序号的文件")
     b.set_defaults(func=cmd_build)
 
     p = sub.add_parser("parse-hop2", help="测试第二跳凭证解析")
@@ -595,8 +640,12 @@ def main(argv: list[str] | None = None) -> None:
 
     ap = build_parser()
     args = ap.parse_args(argv)
+    if getattr(args, "hop2_index", None) is not None and not getattr(args, "hop2_url", None):
+        ap.error("--hop2-index 必须和 --hop2-url 一起使用")
+    if args.gui and args.cmd not in {None, "gui"}:
+        ap.error("--gui 不能与其他子命令混用")
     if args.func is None:
-        args.func = cmd_wizard
+        args.func = cmd_gui if args.gui else cmd_wizard
     try:
         args.func(args)
     except KeyboardInterrupt:

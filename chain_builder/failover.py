@@ -34,6 +34,12 @@ class Failover:
         return group
 
 
+def is_standalone(node: dict) -> bool:
+    return not node.get("dialer-proxy") and node.get("type", "").lower() not in {
+        "", "direct", "reject", "dns", "pass", "compatible", "reject-drop",
+    }
+
+
 def validate_candidates(nodes: list[dict]) -> list[str]:
     names = [node.get("name") for node in nodes]
     if not names:
@@ -43,9 +49,7 @@ def validate_candidates(nodes: list[dict]) -> list[str]:
     if len(set(names)) != len(names):
         raise ValueError("中转节点名称重复")
     for node in nodes:
-        if node.get("dialer-proxy") or node.get("type", "").lower() in {
-            "", "direct", "reject", "dns", "pass", "compatible", "reject-drop",
-        }:
+        if not is_standalone(node):
             raise ValueError(f"请选择独立的代理节点作为中转: {node['name']}")
     return names
 

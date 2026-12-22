@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from ipaddress import IPv4Address
+from typing import Callable
 import re
 
 import requests
@@ -14,6 +15,10 @@ from .plugins.registry import get_plugin
 from .ruleset import merge_preset
 
 console = Console()
+
+class ExitUnavailable(RuntimeError):
+    """No response from IP checks. A mismatched IP or a failed safety check is different."""
+
 
 IP_CHECK_URLS = [
     "https://api.ipify.org",
@@ -70,6 +75,7 @@ def _verify_broken_hop2_is_closed(hop1: dict, hop2: Hop2Creds, *, target: str = 
 
 def verify_fixed_exit(
     nodes: list[dict], hop2: Hop2Creds, *, expected_ip: str | None = None,
+    progress: Callable[[str], None] | None = None,
     target: str = "mihomo", binary: str | None = None,
 ) -> tuple[Hop2Creds, str]:
     """Force each complete path in a private core so fallback cannot hide a bad route."""
@@ -99,13 +105,15 @@ def verify_fixed_exit(
         chain.update(name="CHAIN", type="select", proxies=paths)
         with _temp_core(cfg, binary) as m:
             for index, (node, path) in enumerate(zip(nodes, paths)):
+                if progress:
+                    progress(f"验证第 {index + 1} / {len(nodes)} 条线路的出口 IP…")
                 m.select_proxy("CHAIN", path)
                 actual = _fetch_ip_via_proxy(m.proxy_url, timeout=8)
                 if not actual:
                     if index == 0 and attempt == 0:
                         console.print("[yellow]首条线路失败，交换账号和密码重试一次[/]")
                         break
-                    raise RuntimeError(f"{node['name']} 无法验证出口，请移除该线路或重试")
+                    raise ExitUnavailable(f"{node['name']} 无法验证出口，请移除该线路或重试")
                 expected = expected or actual
                 if actual != expected:
                     raise RuntimeError(f"{node['name']} 出口不一致，要求 {expected}，实测 {actual}，停止生成")
@@ -155,7 +163,7 @@ def verify_chain(
                 # Ensure CHAIN/fallback picks hop2
                 exit_ip = _fetch_ip_via_proxy(m.proxy_url)
                 if not exit_ip:
-                    raise RuntimeError("无法通过链式代理获取出口 IP")
+                    raise ExitUnavailable("无法通过链式代理获取出口 IP")
                 console.print(f"[green]出口 IP:[/] {exit_ip}")
                 if creds.exit_ip_hint and creds.exit_ip_hint != exit_ip:
                     console.print(
@@ -182,6 +190,8 @@ def verify_chain(
             last_err = e
             console.print(f"[yellow]尝试失败:[/] {e}")
 
+    if isinstance(last_err, ExitUnavailable):
+        raise last_err
     raise RuntimeError(f"链式验证失败: {last_err}")
 
 
@@ -215,9 +225,10 @@ def validate_config_file(cfg: dict, *, target: str = "mihomo", binary: str | Non
         if target == "cfw":
             from .cfw_core import copy_country_mmdb
             copy_country_mmdb(binary, tmp)
-        elif os.environ.get("MIHOMO_GEODATA_DIR"):
-            # Reuse the same rule databases as the client during offline validation.
-            directory = Path(os.environ["MIHOMO_GEODATA_DIR"])
+        elif os.environ.get("MIHOMO_GEODATA_DIR") or os.environ.get("APPDATA"):
+            # Reuse local databases for offline validation without modifying the client.
+            directory = (Path(os.environ["MIHOMO_GEODATA_DIR"]) if os.environ.get("MIHOMO_GEODATA_DIR")
+                         else Path(os.environ["APPDATA"]) / "io.github.clash-verge-rev.clash-verge-rev")
             for filename in ("Country.mmdb", "geoip.dat", "geosite.dat"):
                 if (directory / filename).is_file():
                     shutil.copyfile(directory / filename, tmp / filename)

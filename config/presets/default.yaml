@@ -1,14 +1,15 @@
 id: default
 name: 默认组合（AI 和 Google→HOP2 / 国内→DIRECT / 其余→HOP1）
-version: 2
+version: 3
 description: >
-  Anthropic、OpenAI（含防漏侧信道）及 Google（含 YouTube、Antigravity、Gmail）强制第二跳；
+  Anthropic、OpenAI（含防漏侧信道）及 Google（含 Gemini、AI Studio、NotebookLM、YouTube、Antigravity、Gmail）强制第二跳；
   内网与国内常用站直连；其余境外走第一跳机场。
 compose:
   - private-direct
   - anthropic
   - anthropic-sidechannel
   - openai
+  - google-ai
   - openai-sidechannel
   - google
   - cn-direct

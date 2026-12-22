@@ -48,6 +48,9 @@ class MihomoTemp:
                 "请安装 Clash Verge / mihomo，或设置环境变量 MIHOMO_BIN 指向内核可执行文件"
             )
         self.ready_timeout = ready_timeout
+        # Controller calls must reach this temporary core even when HTTP_PROXY is set.
+        self._client = requests.Session()
+        self._client.trust_env = False
         self.mixed_port = free_port()
         self.api_port = free_port()
         self.config = copy.deepcopy(config)
@@ -123,16 +126,19 @@ class MihomoTemp:
                 self.close()
                 raise RuntimeError("内核启动后立即退出")
             try:
-                r = requests.get(f"{self.api}/version", timeout=1)
+                r = self._client.get(f"{self.api}/version", timeout=1)
                 if r.ok:
-                    return self
+                    # The controller may start before the mixed port is listening.
+                    with socket.create_connection(("127.0.0.1", self.mixed_port), timeout=1):
+                        return self
             except Exception as e:
                 last_err = e
             time.sleep(0.2)
         self.close()
-        raise RuntimeError(f"mihomo API 未就绪: {last_err}")
+        raise RuntimeError(f"临时内核控制器或代理端口未就绪: {last_err}")
 
     def close(self) -> None:
+        self._client.close()
         if self._proc and self._proc.poll() is None:
             self._proc.terminate()
             try:
@@ -152,7 +158,7 @@ class MihomoTemp:
         from urllib.parse import quote
 
         try:
-            r = requests.get(
+            r = self._client.get(
                 f"{self.api}/proxies/{quote(name, safe='')}/delay",
                 params={"url": url, "timeout": timeout_ms},
                 timeout=(timeout_ms / 1000) + 2,
@@ -166,7 +172,7 @@ class MihomoTemp:
     def select_proxy(self, group: str, name: str) -> None:
         from urllib.parse import quote
 
-        requests.put(
+        self._client.put(
             f"{self.api}/proxies/{quote(group, safe='')}",
             json={"name": name},
             timeout=5,

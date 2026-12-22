@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import re
 from typing import Callable
 
 from rich.console import Console
@@ -88,23 +89,35 @@ def measure_latencies(
     return results
 
 
+def parse_selection(raw: str, size: int) -> list[int]:
+    """Expand zero-based indices and inclusive ranges, preserving priority."""
+    indices = []
+    seen = set()
+    for token in re.split(r"[,，\s]+", raw.strip()):
+        match = re.fullmatch(r"(\d+)(?:-(\d+))?", token)
+        if not match:
+            raise ValueError("请用序号或范围，如 0,2,4-6")
+        start = int(match[1])
+        end = int(match[2] or start)
+        if not 0 <= start <= end < size:
+            raise ValueError(f"序号越界或范围倒置，可选 0 到 {size - 1}")
+        for index in range(start, end + 1):
+            if index in seen:
+                raise ValueError(f"重复序号: {index}")
+            seen.add(index)
+            indices.append(index)
+    return indices
+
+
 def pick_hop1(
     proxies: list[dict],
     *,
     filter_keyword: str | None = None,
     skip_latency: bool = False,
-    preselect: str | None = None,
     binary: str | None = None,
     target: str = "mihomo",
-) -> dict:
-    """Interactive hop1 picker. Returns the chosen proxy dict."""
-    if preselect:
-        for p in proxies:
-            if p.get("name") == preselect:
-                console.print(f"[green]已选择 hop1:[/] {preselect}")
-                return p
-        raise SystemExit(f"找不到节点: {preselect}")
-
+) -> list[dict]:
+    """Interactive selection in fallback priority order."""
     filtered = filter_proxies(proxies, filter_keyword)
     if not filtered:
         raise SystemExit(f"过滤后无节点（keyword={filter_keyword!r}）")
@@ -171,32 +184,25 @@ def pick_hop1(
 
     console.print(table)
     console.print(
-        "[dim]输入序号选择；或输入节点名关键字再过滤；"
+        "[dim]输入序号，可多选（如 0,2,4-6，按输入顺序自动切换）。输入关键字过滤。"
         "空回车选延迟最低可用节点[/]"
     )
 
     while True:
         raw = console.input("[bold]hop1> [/]").strip()
-        if raw == "" and ordered:
-            # first with valid latency, else first
-            for p in ordered:
-                if latencies.get(p["name"]) is not None:
-                    console.print(f"[green]自动选择:[/] {p['name']}")
-                    return p
-            console.print(f"[green]自动选择:[/] {ordered[0]['name']}")
-            return ordered[0]
-        if raw.isdigit():
-            idx = int(raw)
-            if 0 <= idx < len(ordered):
-                console.print(f"[green]已选择:[/] {ordered[idx]['name']}")
-                return ordered[idx]
-            console.print("[red]序号越界[/]")
-            continue
+        if not raw or re.fullmatch(r"[\d,，\s-]+", raw):
+            try:
+                selected = [ordered[i] for i in parse_selection(raw or "0", len(ordered))]
+            except ValueError as exc:
+                console.print(f"[red]{exc}[/]")
+                continue
+            console.print("[green]已选择:[/]", " → ".join(p["name"] for p in selected))
+            return selected
         # treat as filter refine
         refined = filter_proxies(ordered, raw)
         if len(refined) == 1:
             console.print(f"[green]已选择:[/] {refined[0]['name']}")
-            return refined[0]
+            return refined
         if not refined:
             console.print("[red]无匹配[/]")
             continue

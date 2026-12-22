@@ -7,6 +7,7 @@ from typing import Iterable
 
 import yaml
 
+from .failover import Failover, install_failover, validate_candidates
 from .hop2 import Hop2Creds
 from .plugins.base import BuildContext, PluginContribution, RulePlugin
 from .plugins.registry import get_plugin
@@ -278,6 +279,7 @@ def build_chain_config(
     hop1_candidates: list[dict] | None = None,
     target: str = "mihomo",
     cfw_dns_port: int = 10554,
+    failover: Failover | None = None,
 ) -> dict:
     """Build a complete mihomo config.
 
@@ -287,6 +289,10 @@ def build_chain_config(
       - Rules that must use hop2 point at CHAIN
       - DNS for those domains uses #CHAIN (respect-rules)
       - If hop1 or hop2 dies → CHAIN connection REJECT, no IP leak on that path
+
+    With hop1_candidates, CHAIN tests complete routes through the same SOCKS5
+    account. full-chain-auto retains its original first-hop-only behaviour
+    unless an explicit Failover policy is supplied.
 
     Prefer `ruleset=` from config/ packs+presets. Legacy `plugins=` still works.
 
@@ -299,22 +305,35 @@ def build_chain_config(
       - "direct": MATCH → DIRECT
       - "reject": MATCH → REJECT
     """
+    auto = ruleset is not None and ruleset.preset_id == AUTO_FULL_CHAIN_PRESET
+    if hop1_candidates is not None and (not auto or failover is not None):
+        validate_candidates(hop1_candidates)
+        hop1 = hop1_candidates[0]
+        failover = failover or Failover()
+    elif failover is not None:
+        raise ValueError("自动切换需要中转候选列表")
+
+    def finish(cfg: dict) -> dict:
+        if failover is None:
+            return cfg
+        return install_failover(cfg, hop1_candidates, failover, premium=target == "cfw")
+
     if target == "cfw":
         from .cfw import build_cfw_config
-        return build_cfw_config(
+        return finish(build_cfw_config(
             hop1, hop2, plugins, ruleset=ruleset, match_default=match_default,
             exit_ip=exit_ip, custom_rules=custom_rules, strict_leak_protection=strict_leak_protection,
             hop1_candidates=hop1_candidates, dns_port=cfw_dns_port,
-        )
+        ))
     if target != "mihomo":
         raise ValueError(f"未知输出目标: {target}")
     if is_simple_full_chain(ruleset):
         if ruleset.preset_id == AUTO_FULL_CHAIN_PRESET and hop1_candidates is None:
             raise ValueError("full-chain-auto 需要机场节点列表")
-        return build_simple_full_chain_config(
+        return finish(build_simple_full_chain_config(
             hop1, hop2, exit_ip=exit_ip, custom_rules=custom_rules,
-            hop1_candidates=hop1_candidates,
-        )
+            hop1_candidates=hop1_candidates if failover is None else None,
+        ))
 
     if ruleset is not None:
         # Config packs drive routing; split by default when preset asks for it.
@@ -453,7 +472,7 @@ def build_chain_config(
         assert_fail_closed_config(cfg, hop1_name, hop2_name)
     elif ruleset is not None and not strict_leak_protection:
         assert_default_split_routing(cfg, ruleset)
-    return cfg
+    return finish(cfg)
 
 
 def _rule_policy(rule: str) -> str:

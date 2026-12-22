@@ -15,6 +15,7 @@ config/
     anthropic-sidechannel.yaml  # Claude 侧信道（GCS/Datadog/…）→ HOP2（防漏）
     openai.yaml             # OpenAI/ChatGPT 一方域名 → HOP2
     openai-sidechannel.yaml # OpenAI 侧信道 → HOP2
+    google-ai.yaml          # Gemini / AI Studio / NotebookLM / Vertex AI 等 → HOP2
     google.yaml             # Google、YouTube、Antigravity、Gmail 等 → HOP2
   presets/                  # 组合预设
     default.yaml            # AI 和 Google→HOP2，国内→DIRECT，其余→HOP1
@@ -50,6 +51,12 @@ rules:
 4. **google** 匹配 Google、YouTube、Antigravity、Gmail 等服务的域名和 Google IP，经 HOP2。`google.cn` 也匹配此包。
 5. **cn-direct** 将 B 站等国内常用服务及命中 `GEOSITE,CN` / `GEOIP,CN` 的流量直连。
 6. **MATCH → hop1** 将其余流量送往第一跳机场。
+
+## Google AI
+
+`default`、`ai-minimal`、`ai-strict` 均加载 [google-ai](./packs/google-ai.yaml)。该包对 Gemini、AI Studio、NotebookLM、Vertex AI 等配置域名规则、DNS 策略和嗅探。区域 Vertex AI 使用带地区前缀的 API 地址，因此 `googleapis.com` 下的 DNS 统一经 CHAIN 解析。其他 Google API 的业务连接仍按所选预设匹配。
+
+`default` 同时加载 `google`，包含 Google 登录、通用静态资源、Gmail 和 YouTube 等。只想在自定义组合中加入 Google AI 时可使用 `--packs private-direct,google-ai,cn-direct`。
 
 ## 使用
 

@@ -144,3 +144,17 @@ def test_generated_configs_load_in_original_premium(domain_snapshots):
         with pytest.warns(UserWarning) if preset == "default" else nullcontext():
             cfg = config(preset, hop1_candidates=NODES if preset == "full-chain-auto" else None)
         assert "successful" in validate_config_file(cfg, target="cfw").lower()
+
+def test_cfw_failover_uses_only_relays(domain_snapshots):
+    with pytest.warns(UserWarning):
+        cfg = config(hop1_candidates=NODES)
+    groups = {group["name"]: group for group in cfg["proxy-groups"]}
+    chain = groups["CHAIN"]
+    assert chain["type"] == "fallback" and len(chain["proxies"]) == 2
+    for node, path in zip(NODES, chain["proxies"]):
+        assert groups[path]["type"] == "relay"
+        assert groups[path]["proxies"] == [node["name"], cfg["proxies"][0]["name"]]
+    assert "GLOBAL" not in groups and "HOP1-AUTO" not in groups
+    assert "DOMAIN-SUFFIX,gemini.google.com,CHAIN" in cfg["rules"]
+    if os.environ.get("CFW_BIN"):
+        assert "successful" in validate_config_file(cfg, target="cfw").lower()

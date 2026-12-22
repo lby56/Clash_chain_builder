@@ -17,13 +17,14 @@ from .builder import (
     is_simple_full_chain,
     resolve_rules_source,
 )
+from .failover import Failover, validate_candidates
 from .fetch import fetch_and_parse
 from .geo import lookup_country, output_filename, sanitize_output_name
 from .hop2 import parse_hop2
 from .plugins.registry import list_plugins
 from .ruleset import load_all_packs, load_all_presets
 from .tui import filter_proxies, measure_latencies, pick_hop1
-from .verify import validate_config_file, verify_chain
+from .verify import validate_config_file, verify_chain, verify_fixed_exit
 
 console = Console()
 DEFAULT_OUT_DIR = Path(__file__).resolve().parent.parent / "output"
@@ -38,6 +39,8 @@ def resolve_output_path(args: argparse.Namespace, exit_ip: str, country: str) ->
         return out_dir / sanitize_output_name(args.name)
     preset = getattr(args, "preset", None)
     suffix = preset if preset in {"full-chain", "full-chain-auto"} else None
+    if getattr(args, "failover", None):
+        suffix = f"{suffix}_failover" if suffix else "failover"
     if getattr(args, "target", "mihomo") == "cfw":
         suffix = f"{suffix}_cfw" if suffix else "cfw"
     return out_dir / output_filename(exit_ip, country, suffix=suffix)
@@ -146,8 +149,6 @@ def _prepare_cfw_nodes(proxies: list[dict], args: argparse.Namespace) -> list[di
         console.print(f"[dim]  {reason}[/]")
     if not nodes:
         raise ValueError("订阅中没有兼容的 CFW 第一跳节点，请使用支持的 SS / VMess / Trojan 等节点")
-    if args.hop1 and not any(n.get("name") == args.hop1 for n in nodes):
-        raise ValueError(f"指定第一跳不兼容 CFW 或不在筛选结果中: {args.hop1}")
     return nodes
 
 
@@ -158,20 +159,59 @@ def _prepare_hop1(proxies: list[dict], args: argparse.Namespace) -> tuple[dict, 
         extra = _core_kwargs(args)
         if not extra["binary"]:
             args.no_latency = True
-    if args.preset != "full-chain-auto":
-        return pick_hop1(
-            proxies, filter_keyword=args.filter, skip_latency=args.no_latency,
-            preselect=args.hop1,
-            **extra,
-        ), None
-
+    args.failover = None
     candidates = filter_proxies(proxies, args.filter)
     if not candidates:
         raise ValueError("过滤后没有可用的机场节点")
-    if args.hop1:
-        selected = next((p for p in candidates if p.get("name") == args.hop1), None)
-        if selected is None:
-            raise ValueError(f"验证用节点不在候选列表中: {args.hop1}")
+    names = args.hop1 or []
+    if isinstance(names, str):
+        names = [names]
+    count = getattr(args, "hop1_count", None)
+    auto = args.preset == "full-chain-auto"
+    if names:
+        chosen = []
+        for name in names:
+            matches = [p for p in candidates if p.get("name") == name]
+            if len(matches) != 1:
+                raise ValueError(f"筛选后找不到唯一的兼容节点: {name}")
+            chosen.append(matches[0])
+    elif count is not None:
+        if not 1 <= count <= len(candidates):
+            raise ValueError(f"--hop1-count 应为 1 到 {len(candidates)}")
+        if not args.no_latency:
+            console.print(f"[cyan]测速选取 {count} 条中转线路…[/]")
+            delays = measure_latencies(candidates, **extra)
+            candidates = sorted(
+                (p for p in candidates if delays.get(p["name"]) is not None),
+                key=lambda p: delays[p["name"]],
+            )
+            if len(candidates) < count:
+                raise ValueError(f"测速成功的节点只有 {len(candidates)} 个，请减少数量或重新测速")
+        chosen = candidates[:count]
+    elif not auto:
+        chosen = pick_hop1(candidates, skip_latency=args.no_latency, **extra)
+    else:
+        chosen = []
+
+    policy = Failover(
+        getattr(args, "strategy", "fallback"),
+        getattr(args, "check_interval", 30),
+        getattr(args, "check_timeout", 5000),
+    )
+    if count is not None or len(chosen) > 1:
+        validate_candidates(chosen)
+        args.failover = policy
+        if getattr(args, "target", "mihomo") == "cfw" and policy.timeout != 5000:
+            raise ValueError("CFW 不支持自定义 --check-timeout，请使用 mihomo")
+        console.print(f"[green]固定落地自动切换[/] {len(chosen)} 条线路，策略 {policy.strategy}")
+        return chosen[0], chosen
+
+    if policy != Failover():
+        raise ValueError("自定义切换策略或探测参数时，请用 --hop1-count 或多选节点")
+    if not auto:
+        return chosen[0], None
+    if chosen:
+        selected = chosen[0]
     elif args.no_latency:
         selected = candidates[0]
     else:
@@ -187,6 +227,39 @@ def _prepare_hop1(proxies: list[dict], args: argparse.Namespace) -> tuple[dict, 
         f"用 {selected['name']} 验证第二跳，导入后由内核定期测速选择"
     )
     return selected, candidates
+
+
+def _build_profile(args, hop1, hop1_candidates, hop2):
+    ruleset, plugins, label, match_default, strict, custom = _resolve_build_rules(args)
+
+    if args.no_verify:
+        if args.exit_ip or hop2.exit_ip_hint:
+            raise ValueError("指定出口 IP 时不能使用 --no-verify")
+        effective, exit_ip = hop2, (hop2.exit_ip_hint or hop2.server)
+        console.print("[yellow]已跳过出口验证，仅固定 SOCKS5 配置，未核实公网 IP[/]")
+    elif args.failover or args.exit_ip or hop2.exit_ip_hint:
+        effective, exit_ip = verify_fixed_exit(
+            hop1_candidates or [hop1], hop2, expected_ip=args.exit_ip, **_core_kwargs(args)
+        )
+    else:
+        effective, exit_ip, _ = verify_chain(hop1, hop2, **_core_kwargs(args))
+
+    cfg = build_chain_config(
+        hop1,
+        effective,
+        plugins=plugins,
+        ruleset=ruleset,
+        match_default=match_default,
+        exit_ip=exit_ip,
+        custom_rules=custom,
+        strict_leak_protection=strict,
+        hop1_candidates=hop1_candidates,
+        failover=args.failover,
+        target=args.target,
+        cfw_dns_port=args.cfw_dns_port,
+    )
+
+    return cfg, effective, exit_ip, label, match_default, strict
 
 
 def cmd_wizard(args: argparse.Namespace) -> None:
@@ -228,7 +301,7 @@ def cmd_wizard(args: argparse.Namespace) -> None:
     hop2 = parse_hop2(hop2_raw)
     console.print(
         f"[dim]解析结果:[/] server={hop2.server} port={hop2.port} "
-        f"user={hop2.username} pass=***"
+        "user=*** pass=***"
         + (f" exit_hint={hop2.exit_ip_hint}" if hop2.exit_ip_hint else "")
     )
 
@@ -239,27 +312,10 @@ def cmd_wizard(args: argparse.Namespace) -> None:
 
     hop1, hop1_candidates = _prepare_hop1(proxies, args)
 
-    ruleset, plugins, label, match_default, strict, custom = _resolve_build_rules(args)
-
-    if args.no_verify:
-        exit_ip = hop2.exit_ip_hint or hop2.server
-        console.print(f"[yellow]跳过验证，使用[/] {exit_ip}")
-        effective = hop2
-    else:
-        effective, exit_ip, _ = verify_chain(hop1, hop2, **_core_kwargs(args))
-
-    cfg = build_chain_config(
-        hop1,
-        effective,
-        plugins=plugins,
-        ruleset=ruleset,
-        match_default=match_default,
-        exit_ip=exit_ip,
-        custom_rules=custom,
-        strict_leak_protection=strict,
-        hop1_candidates=hop1_candidates,
-        target=args.target,
-        cfw_dns_port=args.cfw_dns_port,
+    if args.failover and not (args.no_verify or args.exit_ip or hop2.exit_ip_hint):
+        args.exit_ip = _prompt("指定公网出口 IPv4（留空以第一条实测出口为准）") or None
+    cfg, effective, exit_ip, label, match_default, strict = _build_profile(
+        args, hop1, hop1_candidates, hop2
     )
 
     country = lookup_country(exit_ip)
@@ -272,13 +328,14 @@ def cmd_wizard(args: argparse.Namespace) -> None:
 
     rule_count = len(cfg.get("rules") or [])
     chain_summary = (
+        f"CHAIN = {args.strategy}，{len(hop1_candidates)} 条线路共享同一落地" if args.failover else
         "CHAIN = relay[第一跳, 第二跳]（任意一跳故障即断）" if args.target == "cfw" else
         "CHAIN = 仅第二跳（第二跳故障即断）" if is_full else
         "CHAIN = fallback[hop2, REJECT]（第二跳故障即断）"
     )
     console.print(Panel.fit(
         f"[green]已写入[/] {out_path}\n"
-        f"hop1 = {'自动测速组' if hop1_candidates is not None else hop1.get('name')}\n"
+        f"hop1 = {'自动切换' if hop1_candidates is not None else hop1.get('name')}\n"
         f"hop2 = {effective.server}:{effective.port} → 出口 {exit_ip} ({country})\n"
         f"规则源 = {label} | 规则数 = {rule_count}\n"
         f"MATCH → {match_default} | 严格全隧道 = {'开' if strict else '关（分流）'}\n"
@@ -303,26 +360,7 @@ def cmd_build(args: argparse.Namespace) -> None:
     data = fetch_and_parse(args.url)
     hop1, hop1_candidates = _prepare_hop1(data["proxies"], args)
 
-    ruleset, plugins, label, match_default, strict, custom = _resolve_build_rules(args)
-
-    if args.no_verify:
-        effective, exit_ip = hop2, (hop2.exit_ip_hint or hop2.server)
-    else:
-        effective, exit_ip, _ = verify_chain(hop1, hop2, **_core_kwargs(args))
-
-    cfg = build_chain_config(
-        hop1,
-        effective,
-        plugins=plugins,
-        ruleset=ruleset,
-        match_default=match_default,
-        exit_ip=exit_ip,
-        custom_rules=custom,
-        strict_leak_protection=strict,
-        hop1_candidates=hop1_candidates,
-        target=args.target,
-        cfw_dns_port=args.cfw_dns_port,
-    )
+    cfg, _, exit_ip, label, _, _ = _build_profile(args, hop1, hop1_candidates, hop2)
     msg = validate_config_file(cfg, **_core_kwargs(args))
     console.print(f"{args.target} -t: {msg}")
     country = lookup_country(exit_ip)
@@ -463,7 +501,14 @@ def build_parser() -> argparse.ArgumentParser:
                        help="CFW 本机 DoH 隧道端口（默认 10554）")
         p.add_argument("--url", help="机场订阅 URL")
         p.add_argument("--hop2", help="第二跳凭证（任意顺序）")
-        p.add_argument("--hop1", help="第一跳节点名；自动模式下仅指定验证用节点")
+        selection = p.add_mutually_exclusive_group()
+        selection.add_argument("--hop1", action="append", help="精确节点名，可重复指定，按输入顺序切换")
+        selection.add_argument("--hop1-count", type=int, help="自动选择前 N 个中转节点，默认按延迟排序")
+        p.add_argument("--strategy", choices=["fallback", "url-test"], default="fallback",
+                       help="多选时按顺序故障切换（默认）或按完整链路延迟择优")
+        p.add_argument("--check-interval", type=int, default=30, help="多线路探测间隔（秒，默认 30）")
+        p.add_argument("--check-timeout", type=int, default=5000, help="mihomo 探测超时（毫秒，默认 5000）")
+        p.add_argument("--exit-ip", "--expected-exit-ip", help="指定公网出口 IPv4，实测不一致则停止生成")
         p.add_argument("--filter", help="节点名过滤关键字，如 jp / 日本")
         p.add_argument(
             "--preset",

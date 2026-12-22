@@ -1,5 +1,7 @@
 # Clash Chain Builder
 
+本分支支持[固定第二跳，自动切换多条中转线路](#固定第二跳自动切换多条中转线路)。默认分流和两个 AI 预设均包含 Google AI。
+
 用机场订阅节点做**第一跳（中转）**，用购买的 SOCKS5 落地做**第二跳**，一键生成可导入 [Clash Verge](https://github.com/clash-verge-rev/clash-verge-rev) / [mihomo](https://github.com/MetaCubeX/mihomo) 的链式 YAML；加 `--target cfw` 可生成原版 Clash for Windows 的兼容配置。
 
 > 🔰 **第一次接触链式代理 / Clash？** 请先看带配图的 **[链式代理保姆级教程](./链式代理教程.md)**，
@@ -67,6 +69,8 @@ Windows 下若节点名乱码，可先执行：
 $env:PYTHONIOENCODING = "utf-8"
 ```
 
+校验时如需复用已有的 `Country.mmdb`、`geoip.dat`、`geosite.dat`，可设置环境变量 `MIHOMO_GEODATA_DIR` 指向所在目录。校验过程只复制数据库，不改动客户端配置。
+
 ### mihomo 内核自动定位
 
 工具会按从快到慢的顺序找内核，并用 `-v` 验证候选确实是 Meta 内核（GUI 主程序、非 Meta 的
@@ -114,7 +118,43 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 uv run python -m chain_builder
 ```
 
-Claude / ChatGPT 走第二跳落地，国内直连，其余走机场。
+Claude、ChatGPT 和 Google 服务走第二跳落地，国内直连，其余走机场。
+
+### 固定第二跳，自动切换多条中转线路
+
+在向导的 `hop1>` 输入 `0,2,4-6`，就会依次选中表格中的 0、2、4、5、6 号节点。只填一次第二跳 SOCKS5 凭证。输入期望的公网 IPv4，或回车采用第一条线路实测的出口。先用 `--filter` 缩小范围也可以。
+
+```powershell
+# 分流模式，自动取延迟最低的 3 个可用节点
+uv run python -m chain_builder --hop1-count 3
+
+# 全链模式，从指定地区选 5 个节点，按两跳总延迟择优
+uv run python -m chain_builder --full-chain --filter 日本 --hop1-count 5 --strategy url-test
+
+# 按名称指定主备顺序。请将节点名和示例 IP 改为自己的值
+uv run python -m chain_builder --hop1 "日本 A" --hop1 "日本 B" --exit-ip 203.0.113.8
+```
+
+| 选项 | 行为 |
+|---|---|
+| `--hop1-count N` | 自动选择 N 个节点，N 至少为 1。加 `--no-latency` 时按订阅顺序取前 N 个。只有一条线路时没有备用线路 |
+| 重复 `--hop1` | 按完整节点名选择。与 `--hop1-count` 互斥 |
+| `--strategy fallback` | 默认按顺序使用首条健康线路。首选恢复后会切回，适合固定主备顺序 |
+| `--strategy url-test` | 按整条链路的延迟选择，设置 100 毫秒容差，减少小幅波动引起的切换 |
+| `--check-interval 30` | 每 30 秒探测所有候选线路，空闲时也检测。节点越多，探测流量越多 |
+| `--check-timeout 5000` | mihomo 单次探测超时 5000 毫秒。CFW 使用内核自带超时 |
+| `--exit-ip IPv4` | 每条线路都要实测为这个公网 IPv4，验证失败时停止写入。网关地址和公网出口可以不同 |
+
+**如何判断切换成功**
+
+在 Clash Verge 的代理页查看 `CHAIN`。例如 `HOP2 203.0.113.8 - SOCKS5 via 日本 A` 切到 `via 日本 B`，两条线路共用同一落地服务器、端口、账号和密码。mihomo 为每条线路设置独立的 [dialer-proxy](https://wiki.metacubex.one/config/proxies/dialer-proxy/)，CFW 为每条线路生成 relay。两种配置都用完整链路访问 `https://www.gstatic.com/generate_204`，mihomo 还要求返回 204。[探测参数](https://wiki.metacubex.one/config/proxy-groups/)决定多久发现故障，切换作用于新连接，已断开的长连接需要应用重连。
+
+**固定出口的边界**
+
+- 构建时逐条强制选路检测 IPv4。优先使用 `--exit-ip` 或凭证里的出口提示，未指定时以第一条实测结果为准。任一线路无法验证或 IP 不一致，都会停止生成。指定出口时不能同时使用 `--no-verify`。
+- 导入后，[自动回退](https://wiki.metacubex.one/config/proxy-groups/fallback/)或[延迟择优](https://wiki.metacubex.one/config/proxy-groups/url-test/)只会在共用该落地的完整线路之间选择。所有线路都断开时，`CHAIN` 流量会失败。分流模式中原本就走 `HOP1` 的其他流量独立选路，国内直连规则保留。
+- 运行时的健康检查只测可达性和延迟，不会持续比对公网 IP。请使用固定出口的 SOCKS5 服务。轮换 IP、按中转来源分配不同出口或粘性会话到期的服务都可能改变公网 IP。需要所有业务走指定出口时，请加 `--full-chain`。
+- 生成的 YAML 含节点和落地凭据，请勿上传。多线路默认文件名增加 `_failover`。订阅更新后需重新生成。原有 `full-chain-auto` 单独使用时保留原逻辑，加 `--hop1-count` 或多次指定 `--hop1` 才启用完整链路的自动切换。
 
 ### 全链（开 Claude 时用）
 
@@ -256,6 +296,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `private-direct` | 内网 / LAN → DIRECT |
 | `anthropic` + `anthropic-sidechannel` | Claude 一方域名 + 官方侧信道 → CHAIN（第二跳） |
 | `openai` + `openai-sidechannel` | OpenAI / ChatGPT 一方域名 + 侧信道 → CHAIN |
+| `google-ai` | Gemini、AI Studio、Gemini API、NotebookLM、Vertex AI、Code Assist、Antigravity 等 → CHAIN |
 | `google` | Google 地区域名、YouTube 视频 CDN、Antigravity、Gmail、Gemini、Workspace、Cloud 和 Google IP → CHAIN |
 | `cn-direct` | B 站等国内常用 + `GEOSITE,CN` / `GEOIP,CN` → DIRECT |
 | `MATCH` | → **HOP1**（其余境外走机场） |
@@ -264,9 +305,9 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 
 | 预设 | 说明 |
 |------|------|
-| `ai-strict` | Anthropic / OpenAI 一方域名和侧信道走第二跳 |
-| `ai-minimal` | 仅 AI 一方域名走第二跳，不劫持 GCS / Sentry 等 |
-| `full-chain` | 固定第一跳；全部 `MATCH→CHAIN`，不嵌入 TUN；Verge 里切全局 / 开 TUN / 选 CHAIN |
+| `ai-strict` | Anthropic、OpenAI、Google AI 的一方域名，以及 Anthropic / OpenAI 侧信道走第二跳 |
+| `ai-minimal` | Anthropic、OpenAI、Google AI 的一方域名走第二跳，不包含整套 Google 规则 |
+| `full-chain` | 支持单个或多个中转节点，全部 `MATCH→CHAIN`，不嵌入 TUN；Verge 里切全局 / 开 TUN / 选 CHAIN |
 | `full-chain-auto` | 第一跳从生成时的机场节点中定期测速自动选择，第二跳固定；其余全链设置同上 |
 
 ```bash
@@ -298,7 +339,7 @@ uv run python -m chain_builder plugins
 命中 CHAIN 的流量包括 Claude、OpenAI 和 Google。
 
 1. 第二跳节点带 `dialer-proxy: <第一跳>`，必须经机场再连落地  
-2. `CHAIN` 组为 `fallback: [第二跳, REJECT]` —— 第一跳或第二跳不可用时**直接拒绝**，不回落 DIRECT、不裸奔第一跳  
+2. 单线路分流使用 `fallback: [第二跳, REJECT]`。多线路分流的 `CHAIN` 只包含共用相同第二跳的完整线路，禁止退回 DIRECT 或单独的中转节点。
 3. 相关域名 DNS 使用 `#CHAIN`，并开启 `dns.respect-rules`  
 4. sniffer `force-domain` 覆盖主要服务域名
 5. 进程规则覆盖 `claude.exe`、`ChatGPT.exe` 和 `Antigravity.exe` 等客户端
@@ -361,7 +402,8 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `--cfw-dns-port` | CFW 本机 DoH 隧道端口，默认 `10554`；端口冲突时修改并重新生成 |
 | `--url` | 机场订阅 URL |
 | `--hop2` | 第二跳凭证字符串 |
-| `--hop1` | 第一跳节点名（精确匹配，跳过 TUI；自动模式仅用于生成时的链路验证） |
+| `--hop1` | 按名称精确匹配，重复使用可指定多个中转节点 |
+| `--hop1-count`、`--strategy`、`--check-interval`、`--check-timeout`、`--exit-ip` | 见[多线路参数与示例](#固定第二跳自动切换多条中转线路) |
 | `--filter` | 节点名过滤关键字（如 `日本` / `jp`） |
 | `--full-chain` | 全链模式：全部走第二跳、不设分流；YAML 不嵌入 TUN（向导流程不变） |
 | `--preset` | `config/presets` 名，默认 `default`；或 legacy 插件名 |

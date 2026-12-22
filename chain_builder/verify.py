@@ -1,6 +1,7 @@
 """Verify chain by temporarily running mihomo and curling IP check sites."""
 from __future__ import annotations
 
+from ipaddress import IPv4Address
 import re
 
 import requests
@@ -10,6 +11,7 @@ from .builder import build_chain_config, dump_yaml
 from .hop2 import Hop2Creds, swap_user_pass
 from .mihomo import MihomoTemp
 from .plugins.registry import get_plugin
+from .ruleset import merge_preset
 
 console = Console()
 
@@ -24,17 +26,10 @@ def _fetch_ip_via_proxy(proxy_url: str, timeout: float = 20.0) -> str | None:
     proxies = {"http": proxy_url, "https": proxy_url}
     for url in IP_CHECK_URLS:
         try:
-            r = requests.get(url, proxies=proxies, timeout=timeout)
-            text = r.text.strip()
-            # ifconfig.me sometimes returns with newline / extras
-            m = re.search(
-                r"(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}"
-                r"(?:25[0-5]|2[0-4]\d|[01]?\d\d?)",
-                text,
-            )
-            if m:
-                return m.group(0)
-        except Exception:
+            r = requests.get(url, proxies=proxies, timeout=timeout, allow_redirects=False)
+            if r.status_code == 200:
+                return str(IPv4Address(r.text.strip()))
+        except (requests.RequestException, ValueError):
             continue
     return None
 
@@ -70,6 +65,54 @@ def _verify_broken_hop2_is_closed(hop1: dict, hop2: Hop2Creds, *, target: str = 
         )
         detail = leaked_ip.group(0) if leaked_ip else f"HTTP {response.status_code}"
         raise RuntimeError(f"第二跳故障时仍可访问公网，检测到旁路 {detail}")
+
+
+def verify_fixed_exit(
+    nodes: list[dict], hop2: Hop2Creds, *, expected_ip: str | None = None,
+    target: str = "mihomo", binary: str | None = None,
+) -> tuple[Hop2Creds, str]:
+    """Force each complete path in a private core so fallback cannot hide a bad route."""
+    if not nodes:
+        raise ValueError("缺少待验证的中转节点")
+    if expected_ip and hop2.exit_ip_hint and expected_ip != hop2.exit_ip_hint:
+        raise ValueError("--exit-ip 与第二跳凭证中的出口 IP 提示冲突")
+    expected = expected_ip or hop2.exit_ip_hint
+    if expected:
+        expected = str(IPv4Address(expected))
+    if target == "cfw" and not binary:
+        from .cfw_core import find_cfw_core
+        binary = find_cfw_core()
+        if not binary:
+            raise RuntimeError("未找到 CFW 内核，请设置 CFW_BIN 或 --cfw-core")
+
+    for attempt, creds in enumerate((hop2, swap_user_pass(hop2))):
+        cfg = build_chain_config(
+            nodes[0], creds, ruleset=merge_preset("full-chain"),
+            hop1_candidates=nodes, target=target,
+        )
+        chain = next(g for g in cfg["proxy-groups"] if g["name"] == "CHAIN")
+        paths = chain["proxies"]
+        if len(paths) != len(nodes):
+            raise RuntimeError("待验证线路数与候选节点数不符")
+        chain.clear()
+        chain.update(name="CHAIN", type="select", proxies=paths)
+        with _temp_core(cfg, binary) as m:
+            for index, (node, path) in enumerate(zip(nodes, paths)):
+                m.select_proxy("CHAIN", path)
+                actual = _fetch_ip_via_proxy(m.proxy_url, timeout=8)
+                if not actual:
+                    if index == 0 and attempt == 0:
+                        console.print("[yellow]首条线路失败，交换账号和密码重试一次[/]")
+                        break
+                    raise RuntimeError(f"{node['name']} 无法验证出口，请移除该线路或重试")
+                expected = expected or actual
+                if actual != expected:
+                    raise RuntimeError(f"{node['name']} 出口不一致，要求 {expected}，实测 {actual}，停止生成")
+                console.print(f"[green]出口一致 {index+1}/{len(nodes)}[/] {node['name']} → {actual}")
+            else:
+                _verify_broken_hop2_is_closed(nodes[0], creds, target=target, binary=binary)
+                return creds, expected
+    raise RuntimeError("无法验证第二跳出口")
 
 
 def verify_chain(
@@ -142,11 +185,14 @@ def verify_chain(
 
 
 def _temp_core(cfg: dict, binary: str | None):
+    # Verification uses only the loopback mixed port. Never take over system routes.
+    cfg = {k: v for k, v in cfg.items() if k != "tun"}
     return MihomoTemp(cfg, binary=binary) if binary else MihomoTemp(cfg)
 
 
 def validate_config_file(cfg: dict, *, target: str = "mihomo", binary: str | None = None) -> str:
     """Run mihomo -t and return output; raise on failure."""
+    import os
     import shutil
     import subprocess
     import tempfile
@@ -168,6 +214,12 @@ def validate_config_file(cfg: dict, *, target: str = "mihomo", binary: str | Non
         if target == "cfw":
             from .cfw_core import copy_country_mmdb
             copy_country_mmdb(binary, tmp)
+        elif os.environ.get("MIHOMO_GEODATA_DIR"):
+            # Reuse the same rule databases as the client during offline validation.
+            directory = Path(os.environ["MIHOMO_GEODATA_DIR"])
+            for filename in ("Country.mmdb", "geoip.dat", "geosite.dat"):
+                if (directory / filename).is_file():
+                    shutil.copyfile(directory / filename, tmp / filename)
         path = tmp / "config.yaml"
         path.write_text(dump_yaml(cfg), encoding="utf-8")
         r = subprocess.run(

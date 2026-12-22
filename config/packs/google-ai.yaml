@@ -1,0 +1,89 @@
+id: google-ai
+name: Gemini / AI Studio / NotebookLM / Vertex AI → HOP2
+version: 1
+target: hop2
+priority: 310
+description: >
+  Google AI 产品和开发接口走第二跳。需要 Google 登录、共享静态资源等完整覆盖时，
+  请同时使用 google 包（默认预设已包含）。
+sources:
+  - https://ai.google.dev/api
+  - https://docs.cloud.google.com/gemini/docs/codeassist/set-up-gemini
+  - https://cloud.google.com/vertex-ai/generative-ai/docs/learn/locations
+  - https://aistudio.google.com/
+  - https://notebooklm.google/
+  - https://antigravity.google/
+
+rules:
+  - PROCESS-NAME,Antigravity.exe
+  - PROCESS-NAME,Antigravity
+  - PROCESS-NAME,agy.exe
+  - PROCESS-NAME,agy
+  - DOMAIN-SUFFIX,gemini.google.com
+  - DOMAIN-SUFFIX,gemini.google
+  - DOMAIN-SUFFIX,geminicli.com
+  - DOMAIN-SUFFIX,aistudio.google.com
+  - DOMAIN-SUFFIX,ai.studio
+  - DOMAIN-SUFFIX,ai.google.dev
+  - DOMAIN-SUFFIX,ai.google
+  - DOMAIN-SUFFIX,generativelanguage.googleapis.com
+  - DOMAIN-SUFFIX,aiplatform.googleapis.com
+  - DOMAIN-SUFFIX,cloudaicompanion.googleapis.com
+  - DOMAIN-SUFFIX,cloudcode-pa.googleapis.com
+  - DOMAIN-SUFFIX,notebooklm.google.com
+  - DOMAIN-SUFFIX,notebooklm.google
+  - DOMAIN-SUFFIX,notebook.google.com
+  - DOMAIN-SUFFIX,notebook.google
+  - DOMAIN-SUFFIX,labs.google
+  - DOMAIN-SUFFIX,jules.google
+  - DOMAIN-SUFFIX,antigravity.google
+  - DOMAIN-SUFFIX,deepmind.google
+  - DOMAIN-SUFFIX,deepmind.com
+  # Vertex AI 区域端点，如 us-central1-aiplatform.googleapis.com
+  - DOMAIN-KEYWORD,-aiplatform.googleapis.com
+
+dns_policy_keys:
+  - +.gemini.google.com
+  - +.gemini.google
+  - +.geminicli.com
+  - +.aistudio.google.com
+  - +.ai.studio
+  - +.ai.google.dev
+  - +.ai.google
+  - +.generativelanguage.googleapis.com
+  - +.aiplatform.googleapis.com
+  - +.cloudaicompanion.googleapis.com
+  - +.cloudcode-pa.googleapis.com
+  - +.notebooklm.google.com
+  - +.notebooklm.google
+  - +.notebook.google.com
+  - +.notebook.google
+  - +.labs.google
+  - +.jules.google
+  - +.antigravity.google
+  - +.deepmind.google
+  - +.deepmind.com
+  # 区域 API 与其他 Google API 共享一级子域，统一经 CHAIN 解析。
+  - +.googleapis.com
+
+sniffer_force_domain:
+  - +.gemini.google.com
+  - +.gemini.google
+  - +.geminicli.com
+  - +.aistudio.google.com
+  - +.ai.studio
+  - +.ai.google.dev
+  - +.ai.google
+  - +.generativelanguage.googleapis.com
+  - +.aiplatform.googleapis.com
+  - +.cloudaicompanion.googleapis.com
+  - +.cloudcode-pa.googleapis.com
+  - +.notebooklm.google.com
+  - +.notebooklm.google
+  - +.notebook.google.com
+  - +.notebook.google
+  - +.labs.google
+  - +.jules.google
+  - +.antigravity.google
+  - +.deepmind.google
+  - +.deepmind.com

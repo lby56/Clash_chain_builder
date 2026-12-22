@@ -7,7 +7,9 @@ from typing import Iterable
 
 import yaml
 
-DEFAULT_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+from . import PROJECT_ROOT
+
+DEFAULT_CONFIG_DIR = PROJECT_ROOT / "config"
 
 VALID_TARGETS = {"hop2", "hop1", "direct", "reject"}
 VALID_MATCH = {"hop2", "hop1", "direct", "reject", "chain"}

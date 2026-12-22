@@ -107,7 +107,7 @@ def test_ping0_is_an_ipv4_fallback_only(monkeypatch):
 
 def test_count_ranks_only_available_candidates(monkeypatch):
     args = _args("--hop1-count", "2", "--strategy", "url-test", "--check-interval", "15")
-    monkeypatch.setattr(cli, "measure_latencies", lambda _: {
+    monkeypatch.setattr(cli, "measure_latencies", lambda _, **kw: {
         "relay-0": None, "relay-1": 200, "relay-2": 90, "relay-3": 130,
     })
     assert cli._prepare_hop1(NODES, args) == (NODES[2], NODES[2:])

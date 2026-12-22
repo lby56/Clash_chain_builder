@@ -67,7 +67,7 @@ def measure(args: Namespace, nodes: list[dict], report: Progress) -> dict:
     report("正在启动临时内核，测试中转延迟…")
     try:
         return cli.measure_latencies(
-            nodes, **cli._core_kwargs(args),
+            nodes, disable_ipv6=args.disable_ipv6, **cli._core_kwargs(args),
             on_progress=lambda n, total: report(f"测试中转延迟  {n} / {total}"),
         )
     except Exception:
@@ -121,7 +121,7 @@ def build_export(args: Namespace, nodes: list[dict], report: Progress, hop2=None
         reason = str(exc)
         if "出口不一致" in reason or "无法验证出口" in reason:
             raise InputError(reason.splitlines()[0]) from None
-        if reason.startswith(("CFW ", "未找到", "指定出口", "自定义切换", "--exit-ip", "健康检查")):
+        if reason.startswith(("IPv6 ", "CFW ", "未找到", "指定出口", "自定义切换", "--exit-ip", "健康检查")):
             raise InputError(reason.splitlines()[0]) from None
         raise InputError("生成失败，请检查节点、落地凭证、分流规则和内核路径。") from None
     report("正在使用客户端内核校验 YAML…")

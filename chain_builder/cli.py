@@ -9,7 +9,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from . import __version__
+from . import __version__, PROJECT_ROOT
 from .builder import (
     PRESET_ALIASES,
     build_chain_config,
@@ -21,6 +21,7 @@ from .failover import Failover, validate_candidates
 from .fetch import fetch_and_parse
 from .geo import lookup_country, output_filename, sanitize_output_name
 from .hop2 import parse_hop2
+from .ipv4_only import ipv4_candidates, ipv6_literal
 from .output_files import save_output
 from .plugins.registry import list_plugins
 from .ruleset import load_all_packs, load_all_presets
@@ -29,7 +30,7 @@ from .subscriptions import subscription_exit
 from .verify import ExitUnavailable, validate_config_file, verify_chain, verify_fixed_exit
 
 console = Console()
-DEFAULT_OUT_DIR = Path(__file__).resolve().parent.parent / "output"
+DEFAULT_OUT_DIR = PROJECT_ROOT / "output"
 
 
 def resolve_output_path(args: argparse.Namespace, exit_ip: str, country: str) -> Path:
@@ -53,6 +54,7 @@ def resolve_output_path(args: argparse.Namespace, exit_ip: str, country: str) ->
 def apply_mode_flags(args: argparse.Namespace) -> argparse.Namespace:
     """Resolve which YAML mode to emit. --full-chain wins over --preset."""
     args.target = getattr(args, "target", None) or "mihomo"
+    args.disable_ipv6 = getattr(args, "disable_ipv6", True)
     if getattr(args, "full_chain", False):
         args.preset = "full-chain"
     elif not getattr(args, "preset", None) and not getattr(args, "packs", None):
@@ -159,10 +161,18 @@ def _prepare_cfw_nodes(proxies: list[dict], args: argparse.Namespace) -> list[di
 def _prepare_hop1(
     proxies: list[dict], args: argparse.Namespace, *, interactive: bool = False,
 ) -> tuple[dict, list[dict] | None]:
-    extra = {}
+    disable_ipv6 = getattr(args, "disable_ipv6", True)
+    if disable_ipv6:
+        filtered = ipv4_candidates(proxies)
+        if len(filtered) < len(proxies):
+            console.print(f"[yellow]IPv6 已禁用，排除 {len(proxies)-len(filtered)} 个 IPv6 地址节点[/]")
+        if not filtered:
+            raise ValueError("IPv6 已禁用，没有可用的 IPv4 中转节点。")
+        proxies = filtered
+    extra = {"disable_ipv6": disable_ipv6}
     if getattr(args, "target", "mihomo") == "cfw":
         proxies = _prepare_cfw_nodes(proxies, args)
-        extra = _core_kwargs(args)
+        extra.update(_core_kwargs(args))
         if not extra["binary"]:
             args.no_latency = True
     args.failover = None
@@ -247,7 +257,10 @@ def _prepare_hop1(
 
 def _build_profile(args, hop1, hop1_candidates, hop2, *, progress=None):
     ruleset, plugins, label, match_default, strict, custom = _resolve_build_rules(args)
+    console.print("[cyan]网络协议[/] " + ("仅 IPv4（规则模式拦截 IPv6）" if args.disable_ipv6 else "允许 IPv6 双栈"))
 
+    if args.disable_ipv6 and ipv6_literal(hop2.server):
+        raise ValueError("IPv6 已禁用，请选择 IPv4 落地或支持 IPv4 的网关域名。")
     if args.no_verify:
         if args.exit_ip:
             raise ValueError("--exit-ip 用于核验，使用 --no-verify 时请去掉 --exit-ip")
@@ -255,10 +268,11 @@ def _build_profile(args, hop1, hop1_candidates, hop2, *, progress=None):
         console.print("[yellow]已跳过出口验证，仅固定 SOCKS5 配置，未核实公网 IP[/]")
     elif args.failover or args.exit_ip or hop2.exit_ip_hint:
         effective, exit_ip = verify_fixed_exit(
-            hop1_candidates or [hop1], hop2, expected_ip=args.exit_ip, progress=progress, **_core_kwargs(args)
+            hop1_candidates or [hop1], hop2, expected_ip=args.exit_ip, progress=progress,
+            disable_ipv6=args.disable_ipv6, **_core_kwargs(args)
         )
     else:
-        effective, exit_ip, _ = verify_chain(hop1, hop2, **_core_kwargs(args))
+        effective, exit_ip, _ = verify_chain(hop1, hop2, disable_ipv6=args.disable_ipv6, **_core_kwargs(args))
 
     cfg = build_chain_config(
         hop1,
@@ -273,6 +287,7 @@ def _build_profile(args, hop1, hop1_candidates, hop2, *, progress=None):
         failover=args.failover,
         target=args.target,
         cfw_dns_port=args.cfw_dns_port,
+        disable_ipv6=args.disable_ipv6,
     )
 
     return cfg, effective, exit_ip, label, match_default, strict
@@ -300,7 +315,7 @@ def cmd_wizard(args: argparse.Namespace) -> None:
     elif is_full:
         console.print(
             "[cyan]模式:[/] 全链 — 全部走第二跳，不设分流；"
-            "导入后在 Verge 里切全局、开 TUN、选 CHAIN"
+            "导入后在 Verge 使用规则模式，按需开启 TUN"
         )
     else:
         console.print(
@@ -372,7 +387,7 @@ def cmd_wizard(args: argparse.Namespace) -> None:
         console.print("[cyan]CFW：[/]导入后保持 [bold]规则模式[/]；需要接管应用流量时在 CFW 开启系统代理 / TUN。DNS 隧道端口为 " + str(args.cfw_dns_port))
     elif is_full:
         console.print(
-            "[cyan]Clash Verge：[/]导入后切 [bold]全局[/] → 开 [bold]TUN[/] → 选 [bold]CHAIN[/]"
+            "[cyan]Clash Verge：[/]保持 [bold]规则模式[/]，通过 MATCH,CHAIN 走全链，按需开启 TUN"
         )
 
 
@@ -587,6 +602,12 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--out-dir", help="输出目录（默认 ./output）")
         p.add_argument("--no-latency", action="store_true", help="跳过生成前的中转节点测速")
         p.add_argument("--no-verify", action="store_true", help="跳过临时内核验证")
+        families = p.add_mutually_exclusive_group()
+        families.add_argument("--disable-ipv6", action="store_true", dest="disable_ipv6",
+                              default=True if p is ap else argparse.SUPPRESS,
+                              help="全局禁用配置中的 IPv6（默认）")
+        families.add_argument("--allow-ipv6", "--enable-ipv6", action="store_false",
+                              dest="disable_ipv6", default=argparse.SUPPRESS, help="允许 IPv6 双栈")
 
     gui = sub.add_parser("gui", help="打开桌面界面（支持预填构建参数）")
     add_common(gui)

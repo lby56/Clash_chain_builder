@@ -46,7 +46,7 @@ def audit() -> None:
     }
     hop2 = parse_hop2("9.9.9.9 1080 u p")
     cfg = build_chain_config(
-        hop1, hop2, ruleset=rs, exit_ip="9.9.9.9", strict_leak_protection=False
+        hop1, hop2, ruleset=rs, exit_ip="9.9.9.9", strict_leak_protection=False, disable_ipv6=True
     )
 
     # --- groups ---
@@ -61,6 +61,9 @@ def audit() -> None:
 
     rules = cfg["rules"]
     assert rules[-1] == "MATCH,HOP1"
+    assert cfg["ipv6"] is cfg["dns"]["ipv6"] is False
+    assert rules[0] == "IP-CIDR6,::/0,REJECT,no-resolve"
+    assert all(proxy.get("ip-version") == "ipv4" for proxy in cfg["proxies"])
 
     # sample probes
     probes = {

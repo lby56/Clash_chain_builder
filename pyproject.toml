@@ -1,6 +1,6 @@
 [project]
 name = "clash-chain-builder"
-version = "0.2.0"
+version = "0.1.0.dev1"
 description = "机场订阅 + SOCKS5 落地 → mihomo / Clash for Windows 两跳链式配置"
 readme = "README.md"
 requires-python = ">=3.9"

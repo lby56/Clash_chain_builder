@@ -19,6 +19,7 @@ from . import __version__, cli
 from . import desktop_jobs as jobs
 from .desktop_files import Bookmarks, Editor
 from .desktop_manager import FileManager
+from .ipv4_only import ipv4_candidates
 from .output_files import save_output
 from .subscriptions import fetch_exits
 from .verge_import import InvalidProfile, deliver
@@ -223,6 +224,7 @@ class Window(QMainWindow):
     def __init__(self, args: Namespace):
         super().__init__()
         self.args = args
+        self.all_nodes = []
         self.nodes = []
         self.delays = {}
         self.chosen = []
@@ -348,6 +350,11 @@ class Window(QMainWindow):
         self.verify.setChecked(not args.no_verify)
         self.verify.toggled.connect(self.verification_changed)
         box.addWidget(self.verify)
+        self.disable_ipv6 = QCheckBox("全局禁用 IPv6（仅 IPv4）")
+        self.disable_ipv6.setChecked(args.disable_ipv6)
+        self.disable_ipv6.setToolTip("适用于新生成的配置、测速和验证。请使用规则模式。无法拦截绕过 Clash 的流量。")
+        self.disable_ipv6.toggled.connect(self.family_changed)
+        box.addWidget(self.disable_ipv6)
         return card
 
     def node_list(self):
@@ -514,7 +521,7 @@ class Window(QMainWindow):
         elif auto:
             desc = "自动第一跳使用全部筛选结果。选中一个节点仅指定验证线路，多选可限定切换范围。"
         elif preset.startswith("full-chain"):
-            desc = "全部流量经第二跳。请在客户端中启用 TUN 并选择 CHAIN。"
+            desc = "规则模式下全部流量经第二跳，按需开启 TUN。"
         elif preset == "default":
             desc = "AI、Google 和 Ping0 走第二跳。\n国内直连，其他境外流量走第一跳。"
         else:
@@ -527,7 +534,23 @@ class Window(QMainWindow):
                           + ("主备切换按序号优先。" if self.strategy.currentData() == "fallback"
                              else "运行时按两跳总延迟择优。"))
 
+    def family_changed(self):
+        self.args.disable_ipv6 = self.disable_ipv6.isChecked()
+        self.delays = {}
+        self.nodes = ipv4_candidates(self.all_nodes) if self.args.disable_ipv6 else self.all_nodes
+        valid = {node["name"] for node in self.nodes}
+        self.chosen = [name for name in self.chosen if name in valid]
+        if not self.chosen:
+            self.by_count = False
+        self.populate()
+        if self.args.disable_ipv6:
+            hidden = len(self.all_nodes) - len(self.nodes)
+            self.status_text(f"仅 IPv4 · 已排除 {hidden} 个 IPv6 地址节点。请使用规则模式，已有配置需重新生成。")
+        else:
+            self.status_text("允许使用 IPv6。网络协议已切换，可以重新测速。")
+
     def reset_nodes(self):
+        self.all_nodes = []
         self.nodes, self.delays, self.chosen = [], {}, []
         self.by_count = False
         self.populate()
@@ -600,8 +623,11 @@ class Window(QMainWindow):
         self.status_text("正在读取节点列表…")
 
         def loaded(nodes):
-            self.nodes = nodes
-            self.populate()
+            self.all_nodes = nodes
+            self.family_changed()
+            if not self.nodes:
+                self.status_text("IPv6 已禁用，订阅中没有可用的 IPv4 中转节点。", True)
+                return
             if self.args.no_latency:
                 self.initial_selection()
             else:
@@ -635,7 +661,9 @@ class Window(QMainWindow):
         elif self.args.hop1_count is not None:
             self.pick_first()
             return
-        self.status_text(f"已加载 {len(self.nodes)} 个节点，可按优先级多选。")
+        excluded = len(self.all_nodes) - len(self.nodes)
+        detail = f"，已排除 {excluded} 个 IPv6 地址节点" if excluded else ""
+        self.status_text(f"已加载 {len(self.nodes)} 个节点{detail}，可按优先级多选。")
 
     def update_pick(self):
         self.pick.setText(f"选取前 {self.limit.value()} 个")
@@ -714,6 +742,7 @@ class Window(QMainWindow):
         args.preset = self.preset.currentData()
         args.strategy = self.strategy.currentData()
         args.no_verify = not self.verify.isChecked()
+        args.disable_ipv6 = self.disable_ipv6.isChecked()
         args.hop2 = self.hop2.text().strip()
         args.exit_ip = (self.ip.text().strip() or None) if not args.no_verify else None
         args.hop1 = list(self.chosen) or None
@@ -772,6 +801,7 @@ class Window(QMainWindow):
             return
         self.import_button.setEnabled(True)
         result = f"出口 {export.exit_ip}" if export.verified else "未验证公网出口"
+        result += " · 仅 IPv4" if self.disable_ipv6.isChecked() else " · 双栈"
         if not export.checked:
             result += " · 未找到内核，未做内核校验"
         if self.last_path != export.path:
@@ -811,6 +841,7 @@ class Window(QMainWindow):
         if not path or not path.is_file():
             self.status_text("请先生成配置或在编辑器中保存文件。", True)
             return
+        require_ipv4 = self.disable_ipv6.isChecked()
         self.status_text("正在等待 Clash Verge 读取本机配置，最多 60 秒…")
 
         def send(report):
@@ -824,7 +855,7 @@ class Window(QMainWindow):
                 return QDesktopServices.openUrl(QUrl.fromEncoded(uri.encode()))
 
             try:
-                return deliver(path, handoff, task.isInterruptionRequested)
+                return deliver(path, handoff, task.isInterruptionRequested, require_ipv4=require_ipv4)
             except InvalidProfile as exc:
                 raise jobs.InputError(str(exc)) from None
             except OSError:

@@ -4,7 +4,7 @@ version: 1
 description: >
   不设分流规则。全部流量走第二跳链式代理；
   YAML 不嵌入 TUN（由 Clash Verge 开关控制）；DoH 解析器显式走 DIRECT。
-  导入后在 Verge 里切全局、开 TUN、选 CHAIN。
+  导入后在 Verge 保持规则模式，按需开启 TUN。
 compose: []
 match: hop2
 

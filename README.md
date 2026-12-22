@@ -2,16 +2,21 @@
 
 **这是 [lby56 维护的功能分支](https://github.com/lby56/Clash_chain_builder/tree/feature/fixed-exit-failover)**，由 [chuali-zi/Clash_chain_builder](https://github.com/chuali-zi/Clash_chain_builder) Fork 而来，沿用上游 [MIT 许可证](./LICENSE)。[上游基线](https://github.com/chuali-zi/Clash_chain_builder/tree/0c299a4af59dd4a74137a5cab42c83915a262784) 已支持两跳构建、命令行向导、自动第一跳、Google 基础规则、出口验证和 Clash for Windows 兼容输出。
 
+**[下载 Windows x64 便携版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.1/ClashChainBuilder-v0.1.0-dev.1-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
+
+本 Fork 从 `v0.1.0-dev.1` 开始独立记录开发版本。完整解压 ZIP 后，双击 `ClashChainBuilder.exe`。命令行入口为 `chain-builder.exe`，例如 `.\chain-builder.exe gui --hop1-count 3`。便携版自带 Python 和界面依赖，请保留 `_internal`、`config` 等目录。测速和验证仍需另装 Clash Verge / Mihomo 或 Clash Premium。
+
 **这个分支增加了什么**
 
 - **[固定第二跳，多线路切换](#固定第二跳自动切换多条中转线路)**　自选中转节点和数量，按主备顺序切换，或按完整两跳延迟择优。所有候选共用一个 SOCKS5 落地。
 - **[中文桌面界面](#桌面界面与订阅管理)**　支持双击和带参数启动、节点筛选与测速、本地 YAML 编辑、保存后导入 Clash Verge。保留原有命令行入口。
 - **[本地文件管理](#文件管理与防止覆盖)**　搜索、复制、改名、编辑或导入配置。同名文件自动编号，保留原件。
 - **两类订阅独立管理**　机场链接和落地 IP 订阅可分别命名、加密保存、切换和删除。支持从多个 SOCKS5 落地中指定一个。
+- **[默认全局禁用 IPv6](#全局禁用-ipv6)**　新配置、节点测速和出口验证默认仅使用 IPv4。支持手动恢复双栈。
 - **可选出口验证**　可逐条核对公网 IPv4。检测站无响应时可重试或跳过验证，界面会标明未验证。
 - **分流扩展**　补充 Google AI 域名，加入 Meta AI 和 Ping0 分流，增加 Ping0 的 IPv4 备用查询接口。
 
-[下载本分支 ZIP](https://github.com/lby56/Clash_chain_builder/archive/refs/heads/feature/fixed-exit-failover.zip) · [桌面使用说明](#桌面界面与订阅管理) · [命令行参数](#cli-参数)
+[下载本分支源码 ZIP](https://github.com/lby56/Clash_chain_builder/archive/refs/heads/feature/fixed-exit-failover.zip) · [桌面使用说明](#桌面界面与订阅管理) · [命令行参数](#cli-参数)
 
 用机场订阅节点做**第一跳（中转）**，用购买的 SOCKS5 落地做**第二跳**，一键生成可导入 [Clash Verge](https://github.com/clash-verge-rev/clash-verge-rev) / [mihomo](https://github.com/MetaCubeX/mihomo) 的链式 YAML；加 `--target cfw` 可生成原版 Clash for Windows 的兼容配置。
 
@@ -38,6 +43,7 @@ License: [MIT](./LICENSE)（可自由使用、修改、分发）。
 - [环境要求](#环境要求)
 - [桌面界面与订阅管理](#桌面界面与订阅管理)
 - [文件管理与防止覆盖](#文件管理与防止覆盖)
+- [全局禁用 IPv6](#全局禁用-ipv6)
 - [快速开始](#快速开始)
 - [固定第二跳，自动切换多条中转线路](#固定第二跳自动切换多条中转线路)
 - [Clash for Windows 兼容模式](#clash-for-windows-兼容模式)
@@ -114,7 +120,7 @@ uv run python -m chain_builder find-core --all    # 列出所有候选及其可�
 
 ## 桌面界面与订阅管理
 
-**Windows** 安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 后，解压整个项目，双击根目录的 `启动图形界面.cmd`。第一次启动会安装图形依赖。也可在项目目录用 PowerShell 启动。
+从源码运行时，在 **Windows** 安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 后，解压整个项目，双击根目录的 `启动图形界面.cmd`。第一次启动会安装图形依赖。也可在项目目录用 PowerShell 启动。
 
 ```powershell
 # 打开图形界面
@@ -143,6 +149,15 @@ uv run python -m chain_builder build --url "$env:AIRPORT_URL" --hop2-url "$env:E
 5. **生成**　点「生成 YAML」。默认写到 `output/`，遇到同名配置时自动保存为带编号的新文件。
 
 Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBuilder\subscriptions.bin`。macOS 使用系统钥匙串，Linux 需要 Secret Service。系统安全存储不可用时无法保存订阅。**生成的 YAML 包含明文节点凭据**，请勿上传或分享。
+
+### 全局禁用 IPv6
+
+主窗口的「全局禁用 IPv6（仅 IPv4）」默认勾选。终端向导和 `build` 也默认开启，可显式加 `--disable-ipv6`。需要双栈时取消勾选，或加 `--allow-ipv6`。新旧配置分别保存，旧 YAML 需要重新生成并导入。保护开启时，导入按钮会检查旧文件中的相应设置。
+
+- 在生成的配置中同时设置 [`ipv6: false`](https://wiki.metacubex.one/config/general/) 和 [`dns.ipv6: false`](https://wiki.metacubex.one/config/dns/)，内置 DNS 对 AAAA 查询返回空结果。Mihomo 节点附加 [`ip-version: ipv4`](https://wiki.metacubex.one/config/proxies/)。IPv6 地址的中转节点会被排除，直接指定 IPv6 落地会提示更换。
+- [首条规则](https://wiki.metacubex.one/config/rules/)为 `IP-CIDR6,::/0,REJECT,no-resolve`，优先拦截显式 IPv6 目标，包括局域网 IPv6 地址。即使跳过出口验证，这些限制依然生效。
+- **请使用规则模式（Rule）**。全链预设通过 `MATCH,CHAIN` 接管其余流量。全局代理模式（Global）会跳过路由规则。请核对 Clash Verge 的全局覆盖、DNS 与运行时配置，避免客户端重新开启 IPv6。
+- 范围限于受该配置管理的流量。工具不会修改 Windows 网卡、防火墙或正在运行的配置。未被 Clash 接管的应用、浏览器自建连接、订阅下载等流量仍可能使用系统 IPv6。服务商在远端如何解析目标域名和选择出口也由服务商决定。
 
 ### 如何填写出口 IP
 
@@ -242,7 +257,7 @@ uv run python -m chain_builder --hop1 "日本 A" --hop1 "日本 B" --exit-ip 203
 uv run python -m chain_builder --full-chain
 ```
 
-全部流量走第二跳，不设分流。YAML **不**嵌入 TUN（避免和 Verge 的 TUN 开关打架）。导入后在 Clash Verge 里：**切全局 → 开 TUN → 选 CHAIN**。不用这份配置时换回别的即可。
+全部流量走第二跳，不设分流。YAML **不**嵌入 TUN（避免和 Verge 的 TUN 开关打架）。导入后在 Clash Verge 里：**保持规则模式 → 按需开 TUN**。不用这份配置时换回别的即可。
 
 ### 全链，第一跳自动选择
 
@@ -250,7 +265,7 @@ uv run python -m chain_builder --full-chain
 uv run python -m chain_builder --preset full-chain-auto
 ```
 
-生成 `output/<第二跳出口IP>_<属地>_full-chain-auto.yaml`。这个模式会把订阅中的机场节点作为候选，`HOP1-AUTO` 组在 mihomo 运行时定期测速并选延迟最低的节点；第二跳始终是输入的 SOCKS5 地址。`--filter` 可以限定候选节点，`--hop1` 只指定生成时验证链路使用的节点。订阅节点列表是生成时的快照，订阅更新后需重新生成 YAML。导入后同样切全局、开 TUN、选 CHAIN。
+生成 `output/<第二跳出口IP>_<属地>_full-chain-auto.yaml`。这个模式会把订阅中的机场节点作为候选，`HOP1-AUTO` 组在 mihomo 运行时定期测速并选延迟最低的节点；第二跳始终是输入的 SOCKS5 地址。`--filter` 可以限定候选节点，`--hop1` 只指定生成时验证链路使用的节点。订阅节点列表是生成时的快照，订阅更新后需重新生成 YAML。导入后同样保持规则模式，按需开 TUN。
 
 例如只让名称包含“日本”的机场节点参与自动选择：
 
@@ -276,7 +291,7 @@ output/<第二跳出口IP>_<属地>_full-chain-auto.yaml # --preset full-chain-a
 全链：`output/167.253.38.151_US-California_full-chain.yaml`  
 自定义名：`--name my-full` → `output/my-full.yaml`（`--out` 仍可指定完整路径）
 
-导入：Clash Verge → Profiles → 导入本地文件 → 选用该 YAML。全链配置再在 Verge 里 **切全局、开 TUN、选 CHAIN**（不要依赖配置文件里的 TUN）。
+导入：Clash Verge → Profiles → 导入本地文件 → 选用该 YAML。全链配置再在 Verge 里 **保持规则模式，按需开 TUN**（不要依赖配置文件里的 TUN）。
 
 ---
 
@@ -309,7 +324,7 @@ output/<IP>_<属地>_full-chain_cfw.yaml
 output/<IP>_<属地>_full-chain-auto_cfw.yaml
 ```
 
-导入到 CFW 的 Profiles 后，**保持 Rule / 规则模式**，再开启 System Proxy；需要接管不走系统代理的应用时，在 CFW 中开启 TUN。全链由 `MATCH,CHAIN` 实现，也保持规则模式。不要沿用前面 Verge 示例的“切全局”步骤：旧内核会重建 GLOBAL 组，里面会出现单跳、直连等选择。配置不嵌入 mihomo 的 TUN 参数。若 CFW 配置了自定义 DNS 覆盖，请确保没有覆盖生成的 DNS 策略和 `hosts`；仅开启系统代理也不会自动接管应用或浏览器自己发送的 DNS。
+导入到 CFW 的 Profiles 后，**保持 Rule / 规则模式**，再开启 System Proxy；需要接管不走系统代理的应用时，在 CFW 中开启 TUN。全链由 `MATCH,CHAIN` 实现，也保持规则模式。旧内核在全局模式下会重建 GLOBAL 组，里面会出现单跳、直连等选择。配置不嵌入 mihomo 的 TUN 参数。若 CFW 配置了自定义 DNS 覆盖，请确保没有覆盖生成的 DNS 策略和 `hosts`；仅开启系统代理也不会自动接管应用或浏览器自己发送的 DNS。
 
 兼容模式的具体差异：
 
@@ -389,7 +404,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 |------|------|
 | `ai-strict` | AI 核心域名、Anthropic / OpenAI 侧信道、Meta AI 登录与共享资源、Ping0 走第二跳 |
 | `ai-minimal` | AI 核心域名和 Ping0 走第二跳，不包含整套 Google 规则及 Meta AI 共享资源包 |
-| `full-chain` | 支持单个或多个中转节点，全部 `MATCH→CHAIN`，不嵌入 TUN；Verge 里切全局 / 开 TUN / 选 CHAIN |
+| `full-chain` | 支持单个或多个中转节点，全部 `MATCH→CHAIN`，不嵌入 TUN；Verge 里保持规则模式，按需开 TUN |
 | `full-chain-auto` | 第一跳从生成时的机场节点中定期测速自动选择，第二跳固定；其余全链设置同上 |
 
 ```bash
@@ -498,6 +513,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `--name` | 输出文件名（写到 `--out-dir`，默认 `./output`；可省略 `.yaml`） |
 | `--out` / `--out-dir` | 完整输出路径（优先于 `--name`） / 输出目录 |
 | `build --overwrite` | 仅脚本构建可显式允许替换同名文件，默认自动编号 |
+| `--disable-ipv6` / `--allow-ipv6` | 默认仅 IPv4，可显式恢复 IPv6 双栈（`--enable-ipv6` 也可用） |
 | `--no-latency` | 跳过生成时的机场测速；自动模式导入后仍会由 mihomo 定期测速 |
 | `--no-verify` | 跳过公网出口与故障闭锁实测，不能和 `--exit-ip` 同用 |
 | `MIHOMO_BIN` | 环境变量，指定 mihomo / verge-mihomo 路径（自动定位失败时才需要） |
@@ -509,7 +525,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 ## 输出与导入
 
 1. 在图形界面点「导入 Clash Verge」，或打开 Clash Verge → **Profiles** → 手动导入刚生成的 YAML
-2. 选中该配置。全链：在 Verge 里 **切全局、开 TUN、代理列表选 CHAIN**（配置不写死 TUN）。分流：按习惯开系统代理 / TUN，规则会把 AI 送进 CHAIN  
+2. 选中配置并保持 **规则模式**，按需开启系统代理或 TUN。全链通过 `MATCH,CHAIN` 实现，分流规则会把 AI 送进 CHAIN。
 3. 策略组含义：  
    - **CHAIN**：第二跳链式；分流配置故障时回落 REJECT，全链配置故障时连接失败
    - **GLOBAL**（全链）：全局模式列表，默认第一项是 CHAIN  
@@ -521,7 +537,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 curl --proxy http://127.0.0.1:7890 https://ipv4.ping0.cc
 ```
 
-[Ping0 的 IPv4 接口](https://ping0.cc/ip/api)也是构建时的最后一个备用出口查询地址。这里只核对 HTTP 请求的公网 IPv4。IPv6 需要落地本身支持，浏览器 WebRTC、DNS 等检测结果还取决于客户端设置。
+[Ping0 的 IPv4 接口](https://ping0.cc/ip/api)也是构建时的最后一个备用出口查询地址。这里只核对 HTTP 请求的公网 IPv4。仅在显式允许双栈且落地支持 IPv6 时测试 IPv6。浏览器 WebRTC、DNS 等检测结果还取决于客户端设置。
 
 [Meta AI](https://www.meta.ai/) 的 [Meta、Facebook 或 Instagram 登录](https://www.meta.com/en-gb/help/artificial-intelligence/943942350800511/)建议使用默认分流或 `ai-strict`。访问规则列出的共享主机（例如 `www.facebook.com`、`www.instagram.com` 和 `*.fbcdn.net`）时，普通网页也会走第二跳。分流规则无法改变账号权限或服务的地区可用性。
 

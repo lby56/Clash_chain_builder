@@ -7,6 +7,7 @@ from typing import Iterable
 
 import yaml
 
+from .ipv4_only import enforce_ipv4
 from .failover import Failover, install_failover, validate_candidates
 from .hop2 import Hop2Creds
 from .plugins.base import BuildContext, PluginContribution, RulePlugin
@@ -280,6 +281,7 @@ def build_chain_config(
     target: str = "mihomo",
     cfw_dns_port: int = 10554,
     failover: Failover | None = None,
+    disable_ipv6: bool = False,
 ) -> dict:
     """Build a complete mihomo config.
 
@@ -314,9 +316,11 @@ def build_chain_config(
         raise ValueError("自动切换需要中转候选列表")
 
     def finish(cfg: dict) -> dict:
-        if failover is None:
-            return cfg
-        return install_failover(cfg, hop1_candidates, failover, premium=target == "cfw")
+        if failover is not None:
+            cfg = install_failover(cfg, hop1_candidates, failover, premium=target == "cfw")
+        if disable_ipv6:
+            enforce_ipv4(cfg, target=target)
+        return cfg
 
     if target == "cfw":
         from .cfw import build_cfw_config

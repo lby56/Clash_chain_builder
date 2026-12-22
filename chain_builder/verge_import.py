@@ -9,12 +9,14 @@ from urllib.parse import quote, urlencode
 
 import yaml
 
+from .ipv4_only import BLOCK_IPV6, ipv6_literal
+
 
 class InvalidProfile(ValueError):
     """The saved file is not a usable Clash Verge configuration."""
 
 
-def deliver(path: Path, open_url, cancelled, timeout=60) -> bool:
+def deliver(path: Path, open_url, cancelled, timeout=60, *, require_ipv4=False) -> bool:
     # Validate the bytes we actually send. The user may have changed the GUI
     # target or edited the file elsewhere since the previous export.
     payload = path.read_bytes()
@@ -27,6 +29,15 @@ def deliver(path: Path, open_url, cancelled, timeout=60) -> bool:
     strategies = config.get("proxy-groups") or []
     if any(isinstance(g, dict) and g.get("type") == "relay" for g in strategies):
         raise InvalidProfile("Clash Premium 使用 relay，请先按 mihomo 目标重新生成。")
+    if require_ipv4:
+        dns = config.get("dns") or {}
+        if (config.get("ipv6") is not False or not isinstance(dns, dict)
+                or dns.get("ipv6") is not False or not dns.get("enable")
+                or config.get("mode", "rule") != "rule"
+                or (config.get("rules") or [])[:1] != [BLOCK_IPV6]
+                or any(ipv6_literal(n.get("server")) or n.get("ip-version") != "ipv4"
+                       for n in config.get("proxies", []))):
+            raise InvalidProfile("当前文件缺少 IPv6 防护。请重新生成，或明确取消勾选全局禁用 IPv6 后再导入。")
     route = "/" + secrets.token_urlsafe(32) + "/profile.yaml"
     delivered = False
 

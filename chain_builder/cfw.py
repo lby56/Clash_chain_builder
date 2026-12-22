@@ -12,6 +12,8 @@ import warnings
 import requests
 import yaml
 
+from . import PROJECT_ROOT
+
 from .hop2 import Hop2Creds
 from .plugins.base import BuildContext, RulePlugin
 from .ruleset import MergedRuleset
@@ -68,7 +70,7 @@ def _load_geo_payload(kind: str, tag: str) -> list[str]:
     label = f"{kind.upper()},{tag}"
     if not re.fullmatch(r"[a-z0-9_-]+", tag):
         raise ValueError(f"CFW 无法展开 {label}")
-    cache = Path(__file__).resolve().parents[1] / ".cache" / f"cfw-{kind}" / f"{tag}.yaml"
+    cache = PROJECT_ROOT / ".cache" / f"cfw-{kind}" / f"{tag}.yaml"
     content = None
     if cache.exists() and time.time() - cache.stat().st_mtime < 86400:
         content = cache.read_text(encoding="utf-8")

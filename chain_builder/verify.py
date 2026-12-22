@@ -40,7 +40,10 @@ def _fetch_ip_via_proxy(proxy_url: str, timeout: float = 20.0) -> str | None:
     return None
 
 
-def _verify_broken_hop2_is_closed(hop1: dict, hop2: Hop2Creds, *, target: str = "mihomo", binary: str | None = None) -> None:
+def _verify_broken_hop2_is_closed(
+    hop1: dict, hop2: Hop2Creds, *, target: str = "mihomo", binary: str | None = None,
+    disable_ipv6: bool = True,
+) -> None:
     """Inject an unreachable hop2 and ensure CHAIN never falls back to an IP."""
     broken = Hop2Creds(
         server="127.0.0.1",
@@ -53,7 +56,7 @@ def _verify_broken_hop2_is_closed(hop1: dict, hop2: Hop2Creds, *, target: str = 
         broken,
         plugins=[get_plugin("full")],
         match_default="chain",
-        target=target,
+        target=target, disable_ipv6=disable_ipv6,
     )
     with _temp_core(cfg, binary) as m:
         try:
@@ -76,6 +79,7 @@ def _verify_broken_hop2_is_closed(hop1: dict, hop2: Hop2Creds, *, target: str = 
 def verify_fixed_exit(
     nodes: list[dict], hop2: Hop2Creds, *, expected_ip: str | None = None,
     progress: Callable[[str], None] | None = None,
+    disable_ipv6: bool = True,
     target: str = "mihomo", binary: str | None = None,
 ) -> tuple[Hop2Creds, str]:
     """Force each complete path in a private core so fallback cannot hide a bad route."""
@@ -95,7 +99,7 @@ def verify_fixed_exit(
     for attempt, creds in enumerate((hop2, swap_user_pass(hop2))):
         cfg = build_chain_config(
             nodes[0], creds, ruleset=merge_preset("full-chain"),
-            hop1_candidates=nodes, target=target,
+            hop1_candidates=nodes, target=target, disable_ipv6=disable_ipv6,
         )
         chain = next(g for g in cfg["proxy-groups"] if g["name"] == "CHAIN")
         paths = chain["proxies"]
@@ -119,7 +123,7 @@ def verify_fixed_exit(
                     raise RuntimeError(f"{node['name']} 出口不一致，要求 {expected}，实测 {actual}，停止生成")
                 console.print(f"[green]出口一致 {index+1}/{len(nodes)}[/] {node['name']} → {actual}")
             else:
-                _verify_broken_hop2_is_closed(nodes[0], creds, target=target, binary=binary)
+                _verify_broken_hop2_is_closed(nodes[0], creds, target=target, binary=binary, disable_ipv6=disable_ipv6)
                 return creds, expected
     raise RuntimeError("无法验证第二跳出口")
 
@@ -129,6 +133,7 @@ def verify_chain(
     hop2: Hop2Creds,
     *,
     try_swap_userpass: bool = True,
+    disable_ipv6: bool = True,
     target: str = "mihomo",
     binary: str | None = None,
 ) -> tuple[Hop2Creds, str, dict]:
@@ -156,7 +161,7 @@ def verify_chain(
             plugins=[get_plugin("full")],
             match_default="chain",
             exit_ip=creds.exit_ip_hint,
-            target=target,
+            target=target, disable_ipv6=disable_ipv6,
         )
         try:
             with _temp_core(cfg, binary) as m:
@@ -171,10 +176,7 @@ def verify_chain(
                         f"实际出口为 {exit_ip}"
                     )
                 console.print("[cyan]验证故障闭锁[/]（注入不可达第二跳）…")
-                if target == "cfw":
-                    _verify_broken_hop2_is_closed(hop1, creds, target=target, binary=binary)
-                else:
-                    _verify_broken_hop2_is_closed(hop1, creds)
+                _verify_broken_hop2_is_closed(hop1, creds, target=target, binary=binary, disable_ipv6=disable_ipv6)
                 console.print("[green]故障闭锁通过:[/] 第二跳不可达时无公网出口")
                 # Rebuild with confirmed exit ip in hop2 name
                 final_cfg = build_chain_config(
@@ -183,7 +185,7 @@ def verify_chain(
                     plugins=[get_plugin("full")],
                     match_default="chain",
                     exit_ip=exit_ip,
-                    target=target,
+                    target=target, disable_ipv6=disable_ipv6,
                 )
                 return creds, exit_ip, final_cfg
         except Exception as e:

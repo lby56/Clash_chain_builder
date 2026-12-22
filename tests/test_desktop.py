@@ -186,3 +186,23 @@ def test_editor_save_as_preserves_existing_file(window, tmp_path, monkeypatch):
     assert path.read_bytes() == b"mode: rule\n"
     assert editor.saved.name == "notes (2).yaml"
     assert yaml.safe_load(editor.saved.read_bytes())["mode"] == "global"
+
+
+def test_ipv6_toggle_filters_nodes_and_updates_export(window, monkeypatch):
+    w = window
+    assert w.disable_ipv6.isChecked()
+    w.load()
+    wait(w)
+    w.all_nodes.append(dict(name="v6", server="2001:db8::8", type="socks5", port=1080))
+    w.disable_ipv6.setChecked(False)
+    assert w.visible_nodes[-1]["name"] == "v6"
+    w.toggle(len(w.visible_nodes) - 1)
+    assert "v6" in w.chosen
+    w.disable_ipv6.setChecked(True)
+    assert "v6" not in w.chosen and len(w.nodes) == 3
+    monkeypatch.setattr(cli, "validate_config_file", lambda *a, **kw: "ok")
+    w.generate.click()
+    wait(w)
+    cfg = yaml.safe_load(w.last_path.read_bytes())
+    assert cfg["ipv6"] is cfg["dns"]["ipv6"] is False
+    assert "仅 IPv4" in w.status.text()

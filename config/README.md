@@ -22,7 +22,7 @@ config/
     google.yaml             # Google、YouTube、Antigravity、Gmail 等 → HOP2
   presets/                  # 组合预设
     default.yaml            # AI、Google 和 Ping0→HOP2，国内→DIRECT，其余→HOP1
-    full-chain.yaml         # 全部 MATCH→CHAIN，无分流；Verge 里切全局/开 TUN/选 CHAIN
+    full-chain.yaml         # 全部 MATCH→CHAIN，无分流；Verge 保持规则模式，按需开 TUN
     full-chain-auto.yaml    # 全链；第一跳由 mihomo 对机场节点定期测速自动选取
 ```
 

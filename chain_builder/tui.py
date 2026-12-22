@@ -11,6 +11,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskPr
 from rich.table import Table
 from rich.text import Text
 
+from .ipv4_only import enforce_ipv4
 from .mihomo import MihomoTemp
 
 console = Console()
@@ -36,6 +37,7 @@ def measure_latencies(
     on_progress: Callable[[int, int], None] | None = None,
     binary: str | None = None,
     target: str = "mihomo",
+    disable_ipv6: bool = True,
 ) -> dict[str, int | None]:
     """Start temp mihomo with all nodes, query delay API in parallel."""
     # Minimal config for delay testing only
@@ -70,6 +72,8 @@ def measure_latencies(
         cfg.pop("unified-delay")
         cfg["proxy-groups"] = []
         cfg["rules"] = ["MATCH,DIRECT"]
+    if disable_ipv6:
+        enforce_ipv4(cfg, target=target)
     with (MihomoTemp(cfg, binary=binary) if binary else MihomoTemp(cfg)) as m:
         names = [p["name"] for p in proxies]
         done = 0
@@ -116,6 +120,7 @@ def pick_hop1(
     skip_latency: bool = False,
     binary: str | None = None,
     target: str = "mihomo",
+    disable_ipv6: bool = True,
 ) -> list[dict]:
     """Interactive selection in fallback priority order."""
     filtered = filter_proxies(proxies, filter_keyword)
@@ -142,7 +147,7 @@ def pick_hop1(
 
             try:
                 kwargs = {"binary": binary, "target": target} if target == "cfw" else {}
-                latencies = measure_latencies(filtered, on_progress=on_prog, **kwargs)
+                latencies = measure_latencies(filtered, on_progress=on_prog, disable_ipv6=disable_ipv6, **kwargs)
             except Exception as e:
                 console.print(f"[yellow]测速失败，改为仅列出节点:[/] {e}")
                 latencies = {}

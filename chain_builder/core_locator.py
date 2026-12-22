@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Iterator
 
+from . import PROJECT_ROOT
+
 IS_WIN = sys.platform == "win32"
 
 #: Environment variables holding a full path (or a bare command name).
@@ -157,7 +159,7 @@ def _env_candidates() -> Iterator[CoreCandidate]:
 
 def _local_candidates() -> Iterator[CoreCandidate]:
     """Cores shipped next to the project or the current working directory."""
-    pkg_root = Path(__file__).resolve().parents[1]
+    pkg_root = PROJECT_ROOT
     roots = [Path.cwd(), pkg_root, pkg_root / "bin", pkg_root / "core", pkg_root / "vendor"]
     seen: set[str] = set()
     for root in roots:

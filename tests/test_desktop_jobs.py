@@ -126,7 +126,7 @@ def test_one_time_verge_import(tmp_path):
 
 def test_wizard_allows_timed_out_nodes_without_weakening_build(monkeypatch):
     opts = args("--hop1-count", "2")
-    monkeypatch.setattr(cli, "measure_latencies", lambda _: {"A": None, "B": 51, "C": None})
+    monkeypatch.setattr(cli, "measure_latencies", lambda _, **kw: {"A": None, "B": 51, "C": None})
     monkeypatch.setattr(cli, "_prompt", lambda *a: "1")
     _, nodes = cli._prepare_hop1(NODES, opts, interactive=True)
     assert [n["name"] for n in nodes] == ["B", "A"]

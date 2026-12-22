@@ -68,6 +68,43 @@ def test_google_ai_domain_dns_and_sniffing(preset):
     assert ("DOMAIN-SUFFIX,youtube.com,CHAIN" in rs.rules) == (preset == "default")
 
 
+@pytest.mark.parametrize("preset", ["default", "ai-minimal", "ai-strict"])
+def test_meta_ai_and_ping0_route_through_fixed_exit(preset):
+    cfg = build_chain_config(NODES[0], EXIT, ruleset=merge_preset(preset), hop1_candidates=NODES)
+    rules = cfg["rules"]
+    cn = rules.index("GEOSITE,CN,DIRECT")
+    core = ["meta.ai", "ai.meta.com", "auth.meta.com", "ping0.cc"]
+    shared = ["www.facebook.com", "www.instagram.com", "fbcdn.net", "fbsbx.com", "cdninstagram.com"]
+    for suffix in core + shared:
+        rule = f"DOMAIN-SUFFIX,{suffix},CHAIN"
+        key = "+." + suffix
+        policy = cfg["dns"]["nameserver-policy"]
+        sniff = cfg["sniffer"]["force-domain"]
+        if preset == "ai-minimal" and suffix in shared:
+            assert rule not in rules and key not in policy and key not in sniff
+        else:
+            assert rules.index(rule) < cn
+            assert policy[key] and all("#CHAIN" in url for url in policy[key])
+            assert key in sniff
+    assert rules[-1] == "MATCH,HOP1"
+    assert "DOMAIN-SUFFIX,facebook.com,CHAIN" not in rules
+    assert "DOMAIN-SUFFIX,instagram.com,CHAIN" not in rules
+
+
+def test_ping0_is_an_ipv4_fallback_only(monkeypatch):
+    calls = []
+
+    def echo(url, **kwargs):
+        calls.append(url)
+        assert kwargs["proxies"]["https"] == "http://127.0.0.1:7890"
+        assert not kwargs["allow_redirects"]
+        return SimpleNamespace(status_code=200, text=IP + "\n" if url == "https://ipv4.ping0.cc" else "<html>")
+
+    monkeypatch.setattr(verify.requests, "get", echo)
+    assert verify._fetch_ip_via_proxy("http://127.0.0.1:7890") == IP
+    assert calls == verify.IP_CHECK_URLS and calls[-1] == "https://ipv4.ping0.cc"
+
+
 def test_count_ranks_only_available_candidates(monkeypatch):
     args = _args("--hop1-count", "2", "--strategy", "url-test", "--check-interval", "15")
     monkeypatch.setattr(cli, "measure_latencies", lambda _: {

@@ -1,0 +1,56 @@
+id: meta-ai-sidechannel
+name: Meta AI 登录及共享资源 → HOP2
+version: 1
+target: hop2
+priority: 305
+description: >
+  Facebook 和 Instagram 登录、账户中心、图片及静态资源经第二跳。
+  访问这些共享主机的其他网页也会走相同出口。
+sources:
+  - https://www.meta.com/en-gb/help/artificial-intelligence/943942350800511/
+  - https://ai.meta.com/
+
+rules:
+  - DOMAIN-SUFFIX,www.meta.com
+  - DOMAIN-SUFFIX,www.facebook.com
+  - DOMAIN-SUFFIX,m.facebook.com
+  - DOMAIN-SUFFIX,graph.facebook.com
+  - DOMAIN-SUFFIX,accountscenter.facebook.com
+  - DOMAIN-SUFFIX,edge-chat.facebook.com
+  - DOMAIN-SUFFIX,connect.facebook.net
+  - DOMAIN-SUFFIX,www.instagram.com
+  - DOMAIN-SUFFIX,graph.instagram.com
+  - DOMAIN-SUFFIX,accountscenter.instagram.com
+  - DOMAIN-SUFFIX,fbcdn.net
+  - DOMAIN-SUFFIX,fbsbx.com
+  - DOMAIN-SUFFIX,cdninstagram.com
+
+dns_policy_keys:
+  - +.www.meta.com
+  - +.www.facebook.com
+  - +.m.facebook.com
+  - +.graph.facebook.com
+  - +.accountscenter.facebook.com
+  - +.edge-chat.facebook.com
+  - +.connect.facebook.net
+  - +.www.instagram.com
+  - +.graph.instagram.com
+  - +.accountscenter.instagram.com
+  - +.fbcdn.net
+  - +.fbsbx.com
+  - +.cdninstagram.com
+
+sniffer_force_domain:
+  - +.www.meta.com
+  - +.www.facebook.com
+  - +.m.facebook.com
+  - +.graph.facebook.com
+  - +.accountscenter.facebook.com
+  - +.edge-chat.facebook.com
+  - +.connect.facebook.net
+  - +.www.instagram.com
+  - +.graph.instagram.com
+  - +.accountscenter.instagram.com
+  - +.fbcdn.net
+  - +.fbsbx.com
+  - +.cdninstagram.com

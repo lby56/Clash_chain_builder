@@ -1,6 +1,6 @@
 # Clash Chain Builder
 
-本分支支持[固定第二跳，自动切换多条中转线路](#固定第二跳自动切换多条中转线路)。默认分流和两个 AI 预设均包含 Google AI。
+本分支支持[固定第二跳，自动切换多条中转线路](#固定第二跳自动切换多条中转线路)。默认分流和两个 AI 预设均包含 Google AI、Meta AI 和 Ping0 出口检测。
 
 用机场订阅节点做**第一跳（中转）**，用购买的 SOCKS5 落地做**第二跳**，一键生成可导入 [Clash Verge](https://github.com/clash-verge-rev/clash-verge-rev) / [mihomo](https://github.com/MetaCubeX/mihomo) 的链式 YAML；加 `--target cfw` 可生成原版 Clash for Windows 的兼容配置。
 
@@ -13,6 +13,7 @@
 |------|------|
 | Claude / Anthropic、ChatGPT / OpenAI（含侧信道） | **第二跳**（挂了 → 断连，不漏真实 IP / 机场 IP） |
 | Google（含 YouTube、Antigravity、Gmail、Gemini、Google Cloud） | **第二跳** |
+| Meta AI（含登录和共享资源）、Ping0（`ping0.cc` 及其子域名） | **第二跳** |
 | 内网 + 国内常用站 | **DIRECT** |
 | 其余境外 | **第一跳机场** |
 
@@ -118,7 +119,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 uv run python -m chain_builder
 ```
 
-Claude、ChatGPT 和 Google 服务走第二跳落地，国内直连，其余走机场。
+Claude、ChatGPT、Google 服务、Meta AI 和 Ping0 走第二跳落地，国内直连，其余走机场。
 
 ### 固定第二跳，自动切换多条中转线路
 
@@ -296,6 +297,8 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `private-direct` | 内网 / LAN → DIRECT |
 | `anthropic` + `anthropic-sidechannel` | Claude 一方域名 + 官方侧信道 → CHAIN（第二跳） |
 | `openai` + `openai-sidechannel` | OpenAI / ChatGPT 一方域名 + 侧信道 → CHAIN |
+| `meta-ai` + `meta-ai-sidechannel` | Meta AI 网页、接口、账号登录及共享资源 → CHAIN |
+| `ping0` | Ping0 主站、IPv4 / IPv6 查询等子域名 → CHAIN |
 | `google-ai` | Gemini、AI Studio、Gemini API、NotebookLM、Vertex AI、Code Assist、Antigravity 等 → CHAIN |
 | `google` | Google 地区域名、YouTube 视频 CDN、Antigravity、Gmail、Gemini、Workspace、Cloud 和 Google IP → CHAIN |
 | `cn-direct` | B 站等国内常用 + `GEOSITE,CN` / `GEOIP,CN` → DIRECT |
@@ -305,8 +308,8 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 
 | 预设 | 说明 |
 |------|------|
-| `ai-strict` | Anthropic、OpenAI、Google AI 的一方域名，以及 Anthropic / OpenAI 侧信道走第二跳 |
-| `ai-minimal` | Anthropic、OpenAI、Google AI 的一方域名走第二跳，不包含整套 Google 规则 |
+| `ai-strict` | AI 核心域名、Anthropic / OpenAI 侧信道、Meta AI 登录与共享资源、Ping0 走第二跳 |
+| `ai-minimal` | AI 核心域名和 Ping0 走第二跳，不包含整套 Google 规则及 Meta AI 共享资源包 |
 | `full-chain` | 支持单个或多个中转节点，全部 `MATCH→CHAIN`，不嵌入 TUN；Verge 里切全局 / 开 TUN / 选 CHAIN |
 | `full-chain-auto` | 第一跳从生成时的机场节点中定期测速自动选择，第二跳固定；其余全链设置同上 |
 
@@ -336,7 +339,7 @@ uv run python -m chain_builder plugins
 
 ### 默认分流的链式流量防漏
 
-命中 CHAIN 的流量包括 Claude、OpenAI 和 Google。
+命中 CHAIN 的流量包括 Claude、OpenAI、Google、Meta AI 和 Ping0。
 
 1. 第二跳节点带 `dialer-proxy: <第一跳>`，必须经机场再连落地  
 2. 单线路分流使用 `fallback: [第二跳, REJECT]`。多线路分流的 `CHAIN` 只包含共用相同第二跳的完整线路，禁止退回 DIRECT 或单独的中转节点。
@@ -430,11 +433,15 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
    - **GLOBAL**（全链）：全局模式列表，默认第一项是 CHAIN  
    - **HOP1**（分流）：默认境外流量走的第一跳  
    - **HOP1-AUTO**（自动全链）：定期测速，在机场候选节点中选择第一跳
-4. 自测出口（应看到**第二跳落地 IP**，而不是机场 IP）：
+4. 在规则模式下打开 [Ping0](https://ping0.cc/) 查看出口，或运行下方命令。请将 `7890` 换成客户端实际的混合端口，结果应与第二跳的公网 IPv4 一致。
 
 ```bash
-curl --proxy http://127.0.0.1:7890 https://api.ipify.org
+curl --proxy http://127.0.0.1:7890 https://ipv4.ping0.cc
 ```
+
+[Ping0 的 IPv4 接口](https://ping0.cc/ip/api)也是构建时的最后一个备用出口查询地址。这里只核对 HTTP 请求的公网 IPv4。IPv6 需要落地本身支持，浏览器 WebRTC、DNS 等检测结果还取决于客户端设置。
+
+[Meta AI](https://www.meta.ai/) 的 [Meta、Facebook 或 Instagram 登录](https://www.meta.com/en-gb/help/artificial-intelligence/943942350800511/)建议使用默认分流或 `ai-strict`。访问规则列出的共享主机（例如 `www.facebook.com`、`www.instagram.com` 和 `*.fbcdn.net`）时，普通网页也会走第二跳。分流规则无法改变账号权限或服务的地区可用性。
 
 生成前会尽量用目标内核跑 `-t`。mihomo 未找到内核时提示跳过；CFW 正常测速/验证要求有原版内核，显式 `--no-verify --no-latency` 才可仅生成。CFW 的导入步骤和限制见 [兼容模式](#clash-for-windows-兼容模式)。
 

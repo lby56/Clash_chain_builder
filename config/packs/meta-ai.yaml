@@ -1,0 +1,38 @@
+id: meta-ai
+name: Meta AI / Meta 账号 → HOP2
+version: 1
+target: hop2
+priority: 310
+description: >
+  Meta AI 网页、接口和 Meta 账号经第二跳。第三方登录及共享资源见 meta-ai-sidechannel。
+sources:
+  - https://www.meta.ai/
+  - https://www.meta.com/en-gb/help/artificial-intelligence/943942350800511/
+  - https://ai.meta.com/
+
+rules:
+  - DOMAIN-SUFFIX,meta.ai
+  - DOMAIN-SUFFIX,ai.meta.com
+  - DOMAIN-SUFFIX,auth.meta.com
+  - DOMAIN-SUFFIX,accounts.meta.com
+  - DOMAIN-SUFFIX,accountscenter.meta.com
+  - DOMAIN-SUFFIX,graph.meta.com
+  - DOMAIN-SUFFIX,ai.facebook.com
+
+dns_policy_keys:
+  - +.meta.ai
+  - +.ai.meta.com
+  - +.auth.meta.com
+  - +.accounts.meta.com
+  - +.accountscenter.meta.com
+  - +.graph.meta.com
+  - +.ai.facebook.com
+
+sniffer_force_domain:
+  - +.meta.ai
+  - +.ai.meta.com
+  - +.auth.meta.com
+  - +.accounts.meta.com
+  - +.accountscenter.meta.com
+  - +.graph.meta.com
+  - +.ai.facebook.com

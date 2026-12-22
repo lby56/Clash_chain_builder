@@ -19,6 +19,7 @@ IP_CHECK_URLS = [
     "https://api.ipify.org",
     "https://ifconfig.me/ip",
     "https://icanhazip.com",
+    "https://ipv4.ping0.cc",
 ]
 
 

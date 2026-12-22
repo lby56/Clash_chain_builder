@@ -1,8 +1,8 @@
 id: ai-strict
 name: AI 严格防漏（含全部侧信道）
-version: 2
+version: 3
 description: >
-  Anthropic、OpenAI、Google AI 的一方域名及 Anthropic、OpenAI 侧信道强制 HOP2。
+  Anthropic、OpenAI、Google AI、Meta AI 和 Ping0 经第二跳，含 Meta AI 登录与共享资源。
   适合「绝不能漏真实 IP / 机场 IP」的场景。
 compose:
   - private-direct
@@ -10,6 +10,9 @@ compose:
   - anthropic-sidechannel
   - openai
   - google-ai
+  - meta-ai
+  - meta-ai-sidechannel
+  - ping0
   - openai-sidechannel
   - cn-direct
 match: hop1

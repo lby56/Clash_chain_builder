@@ -28,6 +28,9 @@ def audit() -> None:
         "anthropic-sidechannel",
         "openai",
         "openai-sidechannel",
+        "meta-ai",
+        "meta-ai-sidechannel",
+        "ping0",
         "cn-direct",
     }
 
@@ -65,6 +68,9 @@ def audit() -> None:
         "DOMAIN-SUFFIX,claude.ai,CHAIN": False,
         "DOMAIN-SUFFIX,openai.com,CHAIN": False,
         "DOMAIN-SUFFIX,chatgpt.com,CHAIN": False,
+        "DOMAIN-SUFFIX,meta.ai,CHAIN": False,
+        "DOMAIN-SUFFIX,fbcdn.net,CHAIN": False,
+        "DOMAIN-SUFFIX,ping0.cc,CHAIN": False,
         "DOMAIN-SUFFIX,bilibili.com,DIRECT": False,
         "GEOSITE,CN,DIRECT": False,
         "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve": False,
@@ -89,19 +95,19 @@ def audit() -> None:
     # DNS for AI via CHAIN
     nsp = cfg["dns"]["nameserver-policy"]
     assert cfg["dns"].get("respect-rules") is True
-    for key in ("+.anthropic.com", "+.claude.ai", "+.openai.com", "+.chatgpt.com"):
+    for key in ("+.anthropic.com", "+.claude.ai", "+.openai.com", "+.chatgpt.com", "+.meta.ai", "+.ping0.cc"):
         assert key in nsp, key
         assert all("#CHAIN" in x for x in nsp[key]), (key, nsp[key])
 
     # sniffer force
     force = set(cfg["sniffer"]["force-domain"])
-    for d in ("+.anthropic.com", "+.claude.ai", "+.openai.com", "+.chatgpt.com"):
+    for d in ("+.anthropic.com", "+.claude.ai", "+.openai.com", "+.chatgpt.com", "+.meta.ai", "+.ping0.cc"):
         assert d in force
 
     msg = validate_config_file(cfg)
     print("mihomo -t:", msg)
     print("OK default routing:")
-    print("  Anthropic/OpenAI → CHAIN(hop2→REJECT)")
+    print("  Anthropic/OpenAI/Meta AI/Ping0 → CHAIN(hop2→REJECT)")
     print("  CN/private → DIRECT")
     print("  MATCH → HOP1")
     print(f"  rules={len(rules)} dns_policy={len(nsp)} label={label}")

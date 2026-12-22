@@ -1,0 +1,18 @@
+id: ping0
+name: Ping0 出口 IP 检测 → HOP2
+version: 1
+target: hop2
+priority: 310
+description: >
+  覆盖 ping0.cc 及其子域名，包括 ip、ipv4 和 ipv6。通过 CHAIN 检测落地出口。
+sources:
+  - https://ping0.cc/ip/api
+
+rules:
+  - DOMAIN-SUFFIX,ping0.cc
+
+dns_policy_keys:
+  - +.ping0.cc
+
+sniffer_force_domain:
+  - +.ping0.cc

@@ -156,5 +156,8 @@ def test_cfw_failover_uses_only_relays(domain_snapshots):
         assert groups[path]["proxies"] == [node["name"], cfg["proxies"][0]["name"]]
     assert "GLOBAL" not in groups and "HOP1-AUTO" not in groups
     assert "DOMAIN-SUFFIX,gemini.google.com,CHAIN" in cfg["rules"]
+    for domain in ("meta.ai", "auth.meta.com", "fbcdn.net", "ping0.cc"):
+        assert f"DOMAIN-SUFFIX,{domain},CHAIN" in cfg["rules"]
+        assert cfg["dns"]["nameserver-policy"]["+." + domain] == "https://1.1.1.1:10554/dns-query"
     if os.environ.get("CFW_BIN"):
         assert "successful" in validate_config_file(cfg, target="cfw").lower()

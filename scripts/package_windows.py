@@ -1,88 +1,84 @@
-"""Package a clean PyInstaller output tree and tracked resources, never the workspace.
+"""Build a Windows x64 ZIP without a Python interpreter or vendored packages.
 
-Run inside the dedicated Windows build environment after scripts/windows.spec.
+Run from a clean Windows checkout with an installed Python, uv, Git and the
+.NET Framework 4 compiler: python scripts/package_windows.py
 """
 from __future__ import annotations
 
 from hashlib import sha256
-from importlib import metadata
+import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
-
-import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from chain_builder import __version__
 
 
-def make_zip(stage: Path):
-    version = "v" + __version__
-    name = f"ClashChainBuilder-{version}-windows-x64"
+def prepare_launchers(stage: Path) -> None:
+    csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    (stage / "scripts").mkdir()
+    for gui, exe in ((True, "ClashChainBuilder.exe"), (False, "chain-builder.exe")):
+        subprocess.run([
+            str(csc), "/nologo", "/platform:x64", "/optimize+", "/codepage:65001",
+            "/target:winexe" if gui else "/target:exe", "/define:DESKTOP" if gui else "/define:CLI",
+            "/reference:System.Windows.Forms.dll", f"/out:{stage / exe}", str(ROOT / "scripts/windows_launcher.cs"),
+        ], cwd=ROOT, check=True)
+        # Keep the lockfile hashes for pip and uv, without bundling wheels or Python.
+        requirements = stage / "scripts" / ("gui.txt" if gui else "cli.txt")
+        subprocess.run([
+            "uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--no-python-downloads",
+            "--no-header", "--no-annotate", "--output-file", str(requirements),
+            *(["--extra", "gui", "--prune", "keyring"] if gui else []),
+        ], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+
+
+def package():
+    name = f"ClashChainBuilder-v{__version__}-windows-x64"
     out = ROOT / "dist" / (name + ".zip")
     out.parent.mkdir(exist_ok=True)
-    if not (stage / "_internal").is_dir():
-        raise ValueError("Pass a fresh PyInstaller output directory containing _internal")
-    files = {p.relative_to(stage).as_posix(): p for p in (stage / "_internal").rglob("*") if p.is_file()}
-    for exe in ("ClashChainBuilder.exe", "chain-builder.exe"):
-        files[exe] = stage / exe
-    resources = subprocess.check_output(
-        ["git", "ls-files", "-z", "--", "config", "README.md", "LICENSE", "img/desktop.png", "img/file-manager.png"],
-        cwd=ROOT,
-    ).decode().strip("\0").split("\0")
-    for relative in resources:
-        if Path(relative).suffix in (".yaml", ".yml", ".md", ".png") or relative == "LICENSE":
-            files[relative] = ROOT / relative
-    files["licenses/Python.txt"] = Path(sys.base_prefix) / "LICENSE.txt"
-    for dist in metadata.distributions():
-        for entry in dist.files or []:
-            if len(entry.parts) >= 2 and entry.parts[0].endswith(".dist-info") and (
-                entry.parts[1] == "licenses" or entry.name.lower().startswith(("license", "copying"))
-            ):
-                files[f"licenses/{dist.name}/{entry.name}"] = Path(dist.locate_file(entry))
-    for label in ["lgpl-3.0", "gpl-3.0"]:
-        license_file = ROOT / ".cache" / (label + ".txt")
-        if not license_file.exists():
-            url = f"https://raw.githubusercontent.com/qt/qtbase/dev/LICENSES/{label.upper()}-only.txt"
-            r = requests.get(url, timeout=25)
-            r.raise_for_status()
-            license_file.parent.mkdir(exist_ok=True)
-            license_file.write_bytes(r.content)
-        if b"GENERAL PUBLIC LICENSE" not in license_file.read_bytes()[:200]:
-            raise ValueError("Unexpected license data")
-        files["licenses/" + license_file.name] = license_file
-
-    qt = metadata.version("PySide6-Essentials")
-    notice = f"""Clash Chain Builder {version}  |  Windows x64
-完整解压后双击 ClashChainBuilder.exe，保留 _internal 和 config 目录。
+    paths = subprocess.check_output([
+        "git", "ls-files", "-z", "--", "chain_builder/*.py", "config/*.yaml", "config/*.md",
+        "README.md", "LICENSE", "img/desktop.png", "img/file-manager.png",
+    ], cwd=ROOT).decode().rstrip("\0").split("\0")
+    paths.append("scripts/launch_windows.py")
+    with TemporaryDirectory(dir=out.parent) as tmp:
+        stage = Path(tmp)
+        prepare_launchers(stage)
+        note = f"""Clash Chain Builder v{__version__}  |  Windows x64 轻量版
+完整解压到可写目录。此包不含 Python 解释器，建议使用本机 64 位 Python 3.12。
+双击 ClashChainBuilder.exe 打开桌面界面。请保留 chain_builder、config 和 scripts。
+首次运行时，如果缺少依赖，会用 uv 或 pip 将依赖安装到当前目录的 .packages。
 命令行示例  .\\chain-builder.exe gui --hop1-count 3
-生成配置默认仅 IPv4。导入 Clash Verge 后使用规则模式，检查最终 DNS、IPv6 和 TUN 设置。
-本程序不会修改网卡。未进入 Clash 的系统流量不受配置保护。
-需另装 Clash Verge / Mihomo 或 Clash Premium 才能测速、验证。请勿分享生成的 YAML。
-https://github.com/lby56/Clash_chain_builder/releases/tag/{version}
-
-Python, Qt / PySide6 and other runtime components retain their respective licenses.
-Qt, Shiboken6 and PySide6 {qt} are dynamically linked under LGPLv3. See licenses/.
-The shared libraries under _internal can be replaced with compatible modified versions.
-Qt sources and build information https://download.qt.io/archive/qt/{qt.rsplit('.',1)[0]}/{qt}/
-Qt for Python sources https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{qt}-src/
+需要另装 Clash Verge / Mihomo 或 Clash Premium 才能测速、验证。
+原便携版用户请解压到新目录，无需复制旧版的 _internal 目录。
+https://github.com/lby56/Clash_chain_builder/releases/tag/v{__version__}
 """
-    with ZipFile(out, "w", compression=ZIP_DEFLATED, compresslevel=7) as z:
-        z.writestr(name + "/使用说明.txt", notice.encode("utf-8-sig"))
-        for relative, path in sorted(files.items()):
-            if (not path.is_file() or path.is_symlink() or ".." in Path(relative).parts
-                    or (path.suffix.lower() in (".yaml", ".yml") and not relative.startswith("config/"))
-                    or path.name.lower() == "subscriptions.bin"):
-                raise ValueError(f"Unexpected content: {relative}")
-            z.write(path, name + "/" + relative)
-    with ZipFile(out) as z:
-        assert z.testzip() is None
-    digest = sha256(out.read_bytes()).hexdigest()
-    out.with_suffix(".zip.sha256").write_text(f"{digest}  {out.name}\n", encoding="ascii")
-    print(out, out.stat().st_size, digest)
+        files = {item: ROOT / item for item in paths}
+        for item in ["ClashChainBuilder.exe", "chain-builder.exe", "scripts/cli.txt", "scripts/gui.txt"]:
+            files[item] = stage / item
+        archive = stage / out.name
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED, compresslevel=9) as z:
+            z.writestr(name + "/使用说明.txt", note.encode("utf-8-sig"))
+            for rel, path in sorted(files.items()):
+                if (not path.is_file() or path.is_symlink() or ".." in Path(rel).parts
+                        or (path.suffix == ".yaml" and not rel.startswith("config/"))):
+                    raise ValueError("Unexpected content: " + rel)
+                z.write(path, name + "/" + rel)
+        with ZipFile(archive) as z:
+            assert z.testzip() is None
+            assert name + "/chain_builder/plugins/builtin/full_chain.py" in z.namelist()
+            assert name + "/config/presets/default.yaml" in z.namelist()
+            assert not any(p.lower().endswith((".pyd", ".dll", ".whl", ".pyc", "/python.exe", "/pythonw.exe"))
+                           or "/_internal/" in p for p in z.namelist())
+        digest = sha256(archive.read_bytes()).hexdigest()
+        archive.replace(out)
+        out.with_suffix(".zip.sha256").write_text(f"{digest}  {out.name}\n", encoding="ascii")
+        print(out, out.stat().st_size, digest)
 
 
 if __name__ == "__main__":
-    make_zip(Path(sys.argv[1]).resolve())
+    package()

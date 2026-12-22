@@ -2,9 +2,13 @@
 
 **这是 [lby56 维护的功能分支](https://github.com/lby56/Clash_chain_builder/tree/feature/fixed-exit-failover)**，由 [chuali-zi/Clash_chain_builder](https://github.com/chuali-zi/Clash_chain_builder) Fork 而来，沿用上游 [MIT 许可证](./LICENSE)。[上游基线](https://github.com/chuali-zi/Clash_chain_builder/tree/0c299a4af59dd4a74137a5cab42c83915a262784) 已支持两跳构建、命令行向导、自动第一跳、Google 基础规则、出口验证和 Clash for Windows 兼容输出。
 
-**[下载 Windows x64 便携版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.1/ClashChainBuilder-v0.1.0-dev.1-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
+**[下载 Windows x64 轻量版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.1/ClashChainBuilder-v0.1.0-dev.1-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
 
-本 Fork 从 `v0.1.0-dev.1` 开始独立记录开发版本。完整解压 ZIP 后，双击 `ClashChainBuilder.exe`。命令行入口为 `chain-builder.exe`，例如 `.\chain-builder.exe gui --hop1-count 3`。便携版自带 Python 和界面依赖，请保留 `_internal`、`config` 等目录。测速和验证仍需另装 Clash Verge / Mihomo 或 Clash Premium。
+本 Fork 从 `v0.1.0-dev.1` 开始独立记录开发版本。**Windows 轻量包不含 Python 解释器和第三方依赖**，建议使用本机 64 位 Python 3.12（支持 3.9 至 3.14），并准备好 pip 或 uv。
+
+1. 完整解压到可写目录，保留 `chain_builder`、`config` 和 `scripts`。从旧版升级时建议使用新目录，原来的 `_internal` 无需复制。
+2. 双击 `ClashChainBuilder.exe`。启动器使用本机 Python，缺少依赖时会通过 uv 或 pip 联网安装到解压目录的 `.packages`，不会自动下载 Python。首次安装可能需要等待。
+3. 命令行可执行 `.\chain-builder.exe gui --hop1-count 3` 或 `.\chain-builder.exe build --help`。纯命令行模式无需图形依赖。测速和验证仍需另装 Clash Verge / Mihomo 或 Clash Premium。
 
 **这个分支增加了什么**
 

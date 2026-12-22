@@ -4,6 +4,7 @@ __pycache__/
 dist/
 build/
 .venv/
+.packages/
 venv/
 output/*.yaml
 output/*.yml

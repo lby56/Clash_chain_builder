@@ -2,7 +2,7 @@
 
 **这是 [lby56 维护的功能分支](https://github.com/lby56/Clash_chain_builder/tree/feature/fixed-exit-failover)**，由 [chuali-zi/Clash_chain_builder](https://github.com/chuali-zi/Clash_chain_builder) Fork 而来，沿用上游 [MIT 许可证](./LICENSE)。[上游基线](https://github.com/chuali-zi/Clash_chain_builder/tree/0c299a4af59dd4a74137a5cab42c83915a262784) 已支持两跳构建、命令行向导、自动第一跳、Google 基础规则、出口验证和 Clash for Windows 兼容输出。
 
-**[下载 Windows x64 轻量版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.1/ClashChainBuilder-v0.1.0-dev.1-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
+**[下载 Windows x64 轻量版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.2/ClashChainBuilder-v0.1.0-dev.2-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
 
 本 Fork 从 `v0.1.0-dev.1` 开始独立记录开发版本。**Windows 轻量包不含 Python 解释器和第三方依赖**，建议使用本机 64 位 Python 3.12（支持 3.9 至 3.14），并准备好 pip 或 uv。
 
@@ -13,7 +13,8 @@
 **这个分支增加了什么**
 
 - **[固定第二跳，多线路切换](#固定第二跳自动切换多条中转线路)**　自选中转节点和数量，按主备顺序切换，或按完整两跳延迟择优。所有候选共用一个 SOCKS5 落地。
-- **[中文桌面界面](#桌面界面与订阅管理)**　支持双击和带参数启动、节点筛选与测速、本地 YAML 编辑、保存后导入 Clash Verge。保留原有命令行入口。
+- **[手机配置导出](#手机配置导出)**　单独生成 Android Clash Meta 的 `.yaml` 或 iOS 小火箭（Shadowrocket）的 `.conf`，也可以和电脑配置一起生成。
+- **[中文桌面界面](#桌面界面与订阅管理)**　支持双击和带参数启动、节点筛选与测速、本地 YAML 和 CONF 编辑、保存后导入 Clash Verge。保留原有命令行入口。
 - **[本地文件管理](#文件管理与防止覆盖)**　搜索、复制、改名、编辑或导入配置。同名文件自动编号，保留原件。
 - **两类订阅独立管理**　机场链接和落地 IP 订阅可分别命名、加密保存、切换和删除。支持从多个 SOCKS5 落地中指定一个。
 - **[默认全局禁用 IPv6](#全局禁用-ipv6)**　新配置、节点测速和出口验证默认仅使用 IPv4。支持手动恢复双栈。
@@ -48,6 +49,7 @@ License: [MIT](./LICENSE)（可自由使用、修改、分发）。
 - [桌面界面与订阅管理](#桌面界面与订阅管理)
 - [文件管理与防止覆盖](#文件管理与防止覆盖)
 - [全局禁用 IPv6](#全局禁用-ipv6)
+- [手机配置导出](#手机配置导出)
 - [快速开始](#快速开始)
 - [固定第二跳，自动切换多条中转线路](#固定第二跳自动切换多条中转线路)
 - [Clash for Windows 兼容模式](#clash-for-windows-兼容模式)
@@ -150,9 +152,9 @@ uv run python -m chain_builder build --url "$env:AIRPORT_URL" --hop2-url "$env:E
 2. **落地**　在「第二跳」粘贴 IP 订阅并点「获取」。如果包含多个 SOCKS5 落地，选择其中一个固定使用。也可直接填写 `地址:端口:账号:密码`。IP 订阅需返回带账号密码的 SOCKS5 数据，支持每行一条的文本、Base64 文本、JSON 和 Clash `proxies` 列表。仅返回公网 IP 的查询链接无法提供 SOCKS5 凭证。
 3. **保存**　点「我的订阅」，在机场和 IP 订阅对应的行分别点「保存」并命名。下次启动可分别从下拉框选取，再点「使用当前选择」。同名保存会询问是否更新，删除前也会确认。只保存主动选择的记录。
 4. **选线路**　按主备顺序点选节点，或筛选后指定数量并点「选取前 N 个」。测速超时仍可手动选取。在「高级设置」可关闭自动测速、修改保存目录或探测间隔。
-5. **生成**　点「生成 YAML」。默认写到 `output/`，遇到同名配置时自动保存为带编号的新文件。
+5. **生成**　右上角选择主客户端，左下角按需勾选「同时导出」，点右下角的生成按钮。默认写到 `output/`，遇到同名配置时自动保存为带编号的新文件。
 
-Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBuilder\subscriptions.bin`。macOS 使用系统钥匙串，Linux 需要 Secret Service。系统安全存储不可用时无法保存订阅。**生成的 YAML 包含明文节点凭据**，请勿上传或分享。
+Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBuilder\subscriptions.bin`。macOS 使用系统钥匙串，Linux 需要 Secret Service。系统安全存储不可用时无法保存订阅。**生成的 YAML 和 CONF 都包含明文节点凭据**，请勿上传或分享。
 
 ### 全局禁用 IPv6
 
@@ -173,7 +175,7 @@ Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBu
 
 ### 文件管理与防止覆盖
 
-点主窗口底部的「文件管理」查看输出目录中的 `.yaml` 和 `.yml`。文件按修改时间排序，可搜索文件名、切换目录、刷新（`F5`）或点「打开目录」进入文件夹。
+点主窗口底部的「文件管理」查看输出目录中的 `.yaml`、`.yml` 和 `.conf`。文件按修改时间排序，可搜索文件名、切换目录、刷新（`F5`）或点「打开目录」进入文件夹。
 
 ![使用示例文件的管理窗口](./img/file-manager.png)
 
@@ -189,11 +191,51 @@ Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBu
 
 ### 编辑和导入
 
-- 随时点「编辑文件」或按 `Ctrl+O` 打开编辑器。生成后默认打开最近保存的文件，也可打开其他 YAML。支持检查语法（`Ctrl+Enter`）、保存（`Ctrl+S`）和另存为（`Ctrl+Shift+S`）。语法检查无法判断线路是否可用。
+- 随时点「编辑文件」或按 `Ctrl+O` 打开编辑器。生成后默认打开最近保存的文件，也可打开其他 YAML 或小火箭 CONF。支持检查语法（`Ctrl+Enter`）、保存（`Ctrl+S`）和另存为（`Ctrl+Shift+S`）。语法检查无法判断线路是否可用。
 - 对于 mihomo 配置，生成后点「导入 Clash Verge」，或在编辑器点「保存并导入 Verge」。工具通过 [Clash Verge 的 URL 协议](https://github.com/clash-verge-rev/clash-verge-rev.github.io/blob/main/docs/guide/url_schemes.md) 发起导入。请在客户端确认并选用配置。
 - 文件通过本机 `127.0.0.1` 的一次性随机地址传递，读取后关闭，最长等待 60 秒。导入的配置不会自动同步本地修改，后续更新需重新导入。若客户端未注册协议，可点「文件管理」→「打开目录」手动导入文件。
 
 ---
+
+## 手机配置导出
+
+**只用手机**时，在窗口右上角选 `Android · Clash Meta` 或 `iOS · Shadowrocket`。**电脑和手机一起用**时，保留电脑客户端，在左下角「同时导出」勾选 Android、iOS 小火箭，或两者都选。各文件共用本次选定的中转顺序、SOCKS5 落地和分流预设。默认不附加手机文件。
+
+例如，主文件叫 `home.yaml` 时，勾选两项会生成下列三份文件。打开「文件管理」即可查看、编辑或创建副本。同名文件自动编号。
+
+| 文件 | 在设备上使用 |
+|---|---|
+| `home.yaml` | 按右上角选定的电脑客户端导入 |
+| `home_android.yaml` | 将文件传到 Android，在 [Clash Meta for Android](https://github.com/MetaCubeX/ClashMetaForAndroid) 的「配置」中从文件导入，选中后使用规则模式并允许 VPN 连接 |
+| `home_shadowrocket.conf` | 将文件传到 iPhone 或 iPad，在小火箭的「配置」页导入并启用，将「全局路由」设为「配置」 |
+
+**小火箭首次连接前，请逐条核对代理链。** `HOP1-01` 是第一条中转，`HOP2-01` 是经它连接的落地。`CHAIN` 组只选 `HOP2`。配置中的 `chain=HOP1-01` 可能因客户端版本而未被识别。打开落地节点的 ⓘ，在「代理通过」（Proxy Through）中选择同号的 `HOP1`。如果本地配置节点不可编辑，可按 `[Proxy]` 中的服务器与凭据在首页手动添加节点，核对策略组引用。方向应为 **手机 → HOP1 → HOP2 → 目标**。[小火箭使用手册](https://github.com/LOWERTOP/Shadowrocket#代理通过代理链)
+
+在手机上用 CONNECT 测试连接，再用浏览器访问 `ping0.cc` 核对公网 IPv4，并切换备用线路复测。默认分流和全链预设会把该域名送到 `CHAIN`。电脑验证只反映生成时的本机网络。确认手机的链路和实际出口前，请勿用于敏感业务。
+
+### 命令行示例
+
+```powershell
+# 打开图形界面，预先勾选两个手机平台
+.\chain-builder.exe gui --also-android --also-ios
+
+# 单独生成手机配置，按向导填写订阅和落地
+.\chain-builder.exe wizard --target android --out .\output\mobile.yaml
+.\chain-builder.exe wizard --target ios --out .\output\mobile.conf
+
+# 一次生成三份，订阅链接从当前终端的环境变量读取
+.\chain-builder.exe build --url $env:AIRPORT_URL --hop2-url $env:EXIT_URL --hop2-index 1 --hop1-count 3 --also-android --also-ios --name home
+```
+
+源码运行时，将 `.\chain-builder.exe` 换成 `uv run python -m chain_builder`。`--out` 指定主文件完整路径。`--target ios` 使用 `.conf`，`--target android` 使用 `.yaml` 或 `.yml`。同一个客户端只生成一次。
+
+### 手机端兼容范围
+
+- **Android** 保留 Mihomo 的 `dialer-proxy`、自动切换、DNS 和分流策略，移除电脑进程规则、本地监听、控制接口及 TUN 设置，由手机客户端管理 VPN。请使用支持所选协议且具备所需 Geo 数据的版本。
+- **iOS** 转换节点、分组、域名、IP 和最终规则。支持常见的 SOCKS5、HTTP、SS、Trojan、VMess、VLESS、AnyTLS、Hysteria2、TUIC 基本参数。遇到暂不支持的 Reality、gRPC、插件或无法安全表示的凭据时，会在写文件前提示。可以换节点，或取消勾选小火箭后再生成。
+- **分流差异** 小火箭保留显式规则，并用内置域名补充常见 GeoSite 分类。没有完整的 GeoSite 库和 `GEOIP,GOOGLE` 网段，也不包含电脑进程规则。需要所有目标都经落地时选择「全链」。CONF 仅做结构和链路映射检查，Mihomo 校验针对转换前的 YAML。CONF 不提供导入 Clash Verge 的按钮。
+- **IPv6** 默认关闭 IPv6 并拒绝 IPv6 目标。小火箭仍可能通过 IPv6 连接具有 AAAA 记录的节点。严格要求 IPv4 时，优先用提供商确认的 IPv4 节点地址，或为节点域名指定可靠的 IPv4 映射，并在设备上核实。生成器不会更改手机系统设置。
+- **凭据** 手机配置含节点与落地的明文凭据，只通过可信方式传输。不要上传到公开链接、在线转换站或 GitHub。
 
 ## 快速开始
 
@@ -498,7 +540,9 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 
 | 参数 | 说明 |
 |------|------|
-| `--target` | `mihomo` / `cfw`；构建命令默认 mihomo，向导可选择客户端 |
+| `--target` | 主输出可选 `mihomo`（默认）、`cfw`、`android`、`shadowrocket`（别名 `ios`） |
+| `--also-android` | 同时保存 Android Clash Meta YAML |
+| `--also-ios` | 同时保存 iOS 小火箭 CONF，别名 `--also-shadowrocket` |
 | `--cfw-core` / `CFW_BIN` | CFW 的 Clash Premium 内核文件路径 |
 | `--cfw-dns-port` | CFW 本机 DoH 隧道端口，默认 `10554`；端口冲突时修改并重新生成 |
 | `--url` | 机场订阅 URL |

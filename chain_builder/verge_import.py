@@ -19,6 +19,8 @@ class InvalidProfile(ValueError):
 def deliver(path: Path, open_url, cancelled, timeout=60, *, require_ipv4=False) -> bool:
     # Validate the bytes we actually send. The user may have changed the GUI
     # target or edited the file elsewhere since the previous export.
+    if path.suffix.lower() == ".conf":
+        raise InvalidProfile("小火箭 CONF 文件请在 Shadowrocket 中导入。")
     payload = path.read_bytes()
     try:
         config = yaml.safe_load(payload)

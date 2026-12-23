@@ -12,6 +12,7 @@ import requests
 
 from chain_builder import verify
 from chain_builder.builder import build_chain_config
+from chain_builder.mobile import mobile_profile
 from chain_builder.failover import Failover
 from chain_builder.hop2 import Hop2Creds
 from chain_builder.mihomo import MihomoTemp
@@ -56,7 +57,7 @@ def _wait_for(client, core, path):
     pytest.fail(f"expected {path}, got {current}")
 
 
-@pytest.mark.parametrize("target", ["mihomo", "cfw"])
+@pytest.mark.parametrize("target", ["mihomo", "cfw", "android"])
 def test_failover_recovers_and_never_bypasses_exit(target, monkeypatch):
     if target == "cfw" and not os.environ.get("CFW_BIN"):
         pytest.skip("set CFW_BIN for live Premium validation")
@@ -74,9 +75,12 @@ def test_failover_recovers_and_never_bypasses_exit(target, monkeypatch):
         a, b = [stack.enter_context(MihomoTemp(_gate(hop2.port))) for _ in range(2)]
         nodes = [{"name": name, "type": "socks5", "server": HOST, "port": m.mixed_port}
                  for name, m in (("primary", a), ("backup", b))]
+        engine = "mihomo" if target == "android" else target
         cfg = build_chain_config(nodes[0], hop2, ruleset=merge_preset("full-chain"),
-                                 hop1_candidates=nodes, target=target,
+                                 hop1_candidates=nodes, target=engine,
                                  failover=Failover(interval=1, timeout=700))
+        if target == "android":
+            cfg = mobile_profile(cfg)
         chain = next(g for g in cfg["proxy-groups"] if g["name"] == "CHAIN")
         chain["url"] = base + "/health"
         primary, backup = chain["proxies"]
@@ -86,7 +90,7 @@ def test_failover_recovers_and_never_bypasses_exit(target, monkeypatch):
         with monkeypatch.context() as patch:
             patch.setattr(verify, "IP_CHECK_URLS", [base + "/ip"])
             patch.setattr(verify, "_verify_broken_hop2_is_closed", lambda *a, **kw: None)
-            _, actual = verify.verify_fixed_exit(nodes, hop2, expected_ip=HOST, target=target, binary=binary)
+            _, actual = verify.verify_fixed_exit(nodes, hop2, expected_ip=HOST, target=engine, binary=binary)
             assert actual == HOST
 
         core = stack.enter_context(MihomoTemp(cfg, binary=binary))

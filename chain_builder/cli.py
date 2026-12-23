@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from . import __version__, PROJECT_ROOT
+from . import __version__, PROJECT_ROOT, mobile
 from .builder import (
     PRESET_ALIASES,
     build_chain_config,
@@ -36,9 +37,20 @@ DEFAULT_OUT_DIR = PROJECT_ROOT / "output"
 def resolve_output_path(args: argparse.Namespace, exit_ip: str, country: str) -> Path:
     """--out (full path) > --name (basename) > IP_region[_full-chain].yaml."""
     out_dir = Path(args.out_dir) if getattr(args, "out_dir", None) else DEFAULT_OUT_DIR
+    target = getattr(args, "target", "mihomo")
     if getattr(args, "out", None):
-        return Path(args.out)
+        path = Path(args.out)
+        if target == mobile.IOS and path.suffix.lower() != ".conf":
+            raise mobile.MobileError("小火箭输出文件请使用 .conf 扩展名。")
+        if target != mobile.IOS and path.suffix.lower() == ".conf":
+            raise mobile.MobileError("Clash 输出文件请使用 .yaml 或 .yml 扩展名。")
+        if target == mobile.ANDROID and path.suffix.lower() not in {".yaml", ".yml"}:
+            raise mobile.MobileError("Clash Meta 输出文件请使用 .yaml 或 .yml 扩展名。")
+        return path
     if getattr(args, "name", None):
+        if target == mobile.IOS:
+            stem = re.sub(r"(?i)\.(conf|ya?ml)$", "", args.name)
+            return (out_dir / sanitize_output_name(stem)).with_suffix(".conf")
         return out_dir / sanitize_output_name(args.name)
     preset = getattr(args, "preset", None)
     suffix = preset if preset in {"full-chain", "full-chain-auto"} else None
@@ -48,11 +60,12 @@ def resolve_output_path(args: argparse.Namespace, exit_ip: str, country: str) ->
         suffix = f"{suffix}_unverified" if suffix else "unverified"
     if getattr(args, "target", "mihomo") == "cfw":
         suffix = f"{suffix}_cfw" if suffix else "cfw"
-    return out_dir / output_filename(exit_ip, country, suffix=suffix)
+    path = out_dir / output_filename(exit_ip, country, suffix=suffix)
+    return mobile.path_for(path, target) if target in mobile.MOBILE else path
 
 
 def apply_mode_flags(args: argparse.Namespace) -> argparse.Namespace:
-    """Resolve which YAML mode to emit. --full-chain wins over --preset."""
+    """Resolve the output target and rule preset. --full-chain wins over --preset."""
     args.target = getattr(args, "target", None) or "mihomo"
     args.disable_ipv6 = getattr(args, "disable_ipv6", True)
     if getattr(args, "full_chain", False):
@@ -274,9 +287,7 @@ def _build_profile(args, hop1, hop1_candidates, hop2, *, progress=None):
     else:
         effective, exit_ip, _ = verify_chain(hop1, hop2, disable_ipv6=args.disable_ipv6, **_core_kwargs(args))
 
-    cfg = build_chain_config(
-        hop1,
-        effective,
+    options = dict(
         plugins=plugins,
         ruleset=ruleset,
         match_default=match_default,
@@ -285,20 +296,60 @@ def _build_profile(args, hop1, hop1_candidates, hop2, *, progress=None):
         strict_leak_protection=strict,
         hop1_candidates=hop1_candidates,
         failover=args.failover,
-        target=args.target,
         cfw_dns_port=args.cfw_dns_port,
         disable_ipv6=args.disable_ipv6,
     )
 
-    return cfg, effective, exit_ip, label, match_default, strict
+    profiles = {}
+    mobile_cfg = None
+    for target in mobile.output_targets(args):
+        if target in mobile.MOBILE:
+            if mobile_cfg is None:
+                source = profiles.get("mihomo") or build_chain_config(hop1, effective, **options)
+                mobile_cfg = mobile.mobile_profile(source)
+            profiles[target] = mobile_cfg
+        else:
+            profiles[target] = build_chain_config(hop1, effective, target=target, **options)
+    return profiles, effective, exit_ip, label, match_default, strict
+
+
+def render_profiles(args, profiles):
+    """Render and check every requested format before writing any output."""
+    rendered, checks = {}, {}
+    for target, cfg in profiles.items():
+        rendered[target] = mobile.shadowrocket(cfg) if target == mobile.IOS else dump_yaml(cfg)
+        if id(cfg) not in checks:
+            kwargs = _core_kwargs(args) if target == "cfw" else {}
+            msg = validate_config_file(cfg, **kwargs)
+            checks[id(cfg)] = msg
+            core = "CFW" if target == "cfw" else "Mihomo"
+            console.print(f"[dim]{core} -t:[/] {msg}")
+    if mobile.IOS in rendered:
+        console.print("[yellow]小火箭 CONF 已做结构检查，内核校验仅针对转换前的 YAML。[/]")
+        console.print(mobile.IOS_NOTE)
+    return rendered, all(not msg.startswith("skip") for msg in checks.values())
+
+
+def output_files(args, path, rendered):
+    return {path if key == args.target else mobile.path_for(path, key): value
+            for key, value in rendered.items()}
+
+
+def write_profiles(args, path, rendered):
+    saved = []
+    for output, text in output_files(args, path, rendered).items():
+        saved.append(save_output(output, text.encode("utf-8"), overwrite=getattr(args, "overwrite", False)))
+        console.print("已写入", str(saved[-1]), markup=False)
+    return saved[0]
 
 
 def cmd_wizard(args: argparse.Namespace) -> None:
     if getattr(args, "target", None) is None:
-        choice = _prompt("客户端：1 = Clash Verge / mihomo，2 = Clash for Windows", "1")
-        if choice not in {"1", "2", "mihomo", "cfw"}:
-            raise ValueError("客户端请选择 1 / 2 / mihomo / cfw")
-        args.target = "cfw" if choice in {"2", "cfw"} else "mihomo"
+        choice = _prompt("客户端：1 = Clash Verge，2 = CFW，3 = Android Clash Meta，4 = iOS 小火箭", "1")
+        aliases = {str(i): target for i, target in enumerate(mobile.TARGETS, 1)}
+        args.target = aliases.get(choice, mobile.target_name(choice))
+        if args.target not in mobile.TARGETS:
+            raise ValueError("客户端请选择 1 / 2 / 3 / 4")
     apply_mode_flags(args)
     is_full = args.preset in {"full-chain", "full-chain-auto"}
     flow = (
@@ -315,7 +366,7 @@ def cmd_wizard(args: argparse.Namespace) -> None:
     elif is_full:
         console.print(
             "[cyan]模式:[/] 全链 — 全部走第二跳，不设分流；"
-            "导入后在 Verge 使用规则模式，按需开启 TUN"
+            "导入后使用规则模式（小火箭选择配置模式）"
         )
     else:
         console.print(
@@ -347,7 +398,7 @@ def cmd_wizard(args: argparse.Namespace) -> None:
         args.exit_ip = _prompt("指定公网出口 IPv4（留空以第一条实测出口为准）") or None
     while True:
         try:
-            cfg, effective, exit_ip, label, match_default, strict = _build_profile(
+            profiles, effective, exit_ip, label, match_default, strict = _build_profile(
                 args, hop1, hop1_candidates, hop2
             )
             break
@@ -362,12 +413,11 @@ def cmd_wizard(args: argparse.Namespace) -> None:
     country = "UNKNOWN" if args.no_verify else lookup_country(exit_ip)
     out_path = resolve_output_path(args, exit_ip, country)
 
-    msg = validate_config_file(cfg, **_core_kwargs(args))
-    console.print(f"[dim]{args.target} -t:[/] {msg}")
-    out_path = save_output(out_path, dump_yaml(cfg).encode("utf-8"))
-
-    rule_count = len(cfg.get("rules") or [])
+    rendered, _ = render_profiles(args, profiles)
+    out_path = write_profiles(args, out_path, rendered)
+    rule_count = rule_size(args.target, profiles[args.target], rendered[args.target])
     chain_summary = (
+        "CHAIN = 小火箭落地组，请核对每条线路的代理通过" if args.target == mobile.IOS else
         f"CHAIN = {args.strategy}，{len(hop1_candidates)} 条线路共享同一落地" if args.failover else
         "CHAIN = relay[第一跳, 第二跳]（任意一跳故障即断）" if args.target == "cfw" else
         "CHAIN = 仅第二跳（第二跳故障即断）" if is_full else
@@ -379,16 +429,22 @@ def cmd_wizard(args: argparse.Namespace) -> None:
         f"hop1 = {'自动切换' if hop1_candidates is not None else hop1.get('name')}\n"
         f"hop2 = {effective.server}:{effective.port} → 出口 {display_exit}\n"
         f"规则源 = {label} | 规则数 = {rule_count}\n"
-        f"MATCH → {match_default} | 严格全隧道 = {'开' if strict else '关（分流）'}\n"
+        f"{'FINAL' if args.target == mobile.IOS else 'MATCH'} → {match_default} | 严格全隧道 = {'开' if strict else '关（分流）'}\n"
         f"{chain_summary}",
         title="完成",
     ))
-    if args.target == "cfw":
+    if args.target in mobile.MOBILE:
+        console.print("将配置传到手机，使用 Clash Meta 规则模式或小火箭配置模式。")
+    elif args.target == "cfw":
         console.print("[cyan]CFW：[/]导入后保持 [bold]规则模式[/]；需要接管应用流量时在 CFW 开启系统代理 / TUN。DNS 隧道端口为 " + str(args.cfw_dns_port))
     elif is_full:
         console.print(
             "[cyan]Clash Verge：[/]保持 [bold]规则模式[/]，通过 MATCH,CHAIN 走全链，按需开启 TUN"
         )
+
+
+def rule_size(target, config, text):
+    return len(text.split("[Rule]\n", 1)[1].splitlines()) if target == mobile.IOS else len(config["rules"])
 
 
 def cmd_build(args: argparse.Namespace) -> None:
@@ -401,14 +457,14 @@ def cmd_build(args: argparse.Namespace) -> None:
     data = fetch_and_parse(args.url)
     hop1, hop1_candidates = _prepare_hop1(data["proxies"], args)
 
-    cfg, _, exit_ip, label, _, _ = _build_profile(args, hop1, hop1_candidates, hop2)
-    msg = validate_config_file(cfg, **_core_kwargs(args))
-    console.print(f"{args.target} -t: {msg}")
+    profiles, _, exit_ip, label, _, _ = _build_profile(args, hop1, hop1_candidates, hop2)
+    rendered, _ = render_profiles(args, profiles)
+    count = rule_size(args.target, profiles[args.target], rendered[args.target])
     country = "UNKNOWN" if args.no_verify else lookup_country(exit_ip)
     out_path = resolve_output_path(args, exit_ip, country)
-    out_path = save_output(out_path, dump_yaml(cfg).encode("utf-8"), overwrite=args.overwrite)
+    out_path = write_profiles(args, out_path, rendered)
     console.print(
-        f"Wrote {out_path}  exit={'unverified' if args.no_verify else exit_ip} ({country})  rules={label}  n={len(cfg['rules'])}"
+        f"Wrote {out_path}  exit={'unverified' if args.no_verify else exit_ip} ({country})  rules={label}  n={count}"
     )
 
 
@@ -511,7 +567,7 @@ def cmd_show_ruleset(args: argparse.Namespace) -> None:
     console.print(Panel.fit(
         f"源 = {label}\n"
         f"packs = {', '.join(ruleset.pack_ids)}\n"
-        f"MATCH → {match_default} ({ruleset.match_group})\n"
+        f"{'FINAL' if args.target == mobile.IOS else 'MATCH'} → {match_default} ({ruleset.match_group})\n"
         f"rules = {len(ruleset.rules)} | dns_policy = {len(ruleset.dns_nameserver_policy)} | "
         f"sniffer = {len(ruleset.sniffer_force_domains)}\n"
         f"split = {ruleset.is_split_routing}",
@@ -538,15 +594,20 @@ def cmd_gui(args: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="chain-builder",
-        description="机场订阅 + 第二跳 SOCKS5 → mihomo / Clash for Windows 链式配置",
+        description="机场订阅 + SOCKS5 → Clash / Android Clash Meta / iOS Shadowrocket",
     )
     ap.add_argument("--version", action="version", version=__version__)
     ap.add_argument("--gui", action="store_true", help="打开桌面界面，用同一组参数预填设置")
     sub = ap.add_subparsers(dest="cmd")
 
     def add_common(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--target", choices=["mihomo", "cfw"], default=None if p is ap else argparse.SUPPRESS,
-                       help="输出客户端；脚本默认 mihomo，向导可选择 Clash for Windows")
+        p.add_argument("--target", type=mobile.target_name, choices=mobile.TARGETS,
+                       default=None if p is ap else argparse.SUPPRESS,
+                       help="主输出客户端（android 为 Clash Meta，shadowrocket 也可写 ios）")
+        p.add_argument("--also-android", action="store_true", default=False if p is ap else argparse.SUPPRESS,
+                       help="同时导出 Android Clash Meta YAML")
+        p.add_argument("--also-ios", "--also-shadowrocket", action="store_true",
+                       default=False if p is ap else argparse.SUPPRESS, help="同时导出 iOS 小火箭 CONF")
         p.add_argument("--cfw-core", default=None if p is ap else argparse.SUPPRESS,
                        help="Clash Premium 内核文件路径（或设置 CFW_BIN）")
         p.add_argument("--cfw-dns-port", type=int, default=10554 if p is ap else argparse.SUPPRESS,

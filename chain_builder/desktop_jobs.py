@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import urlsplit
 
-from . import cli
+from . import cli, mobile
 from .failover import is_standalone, validate_candidates
 from .fetch import parse_subscription
 
@@ -27,6 +27,7 @@ class Export:
     verified: bool
     checked: bool
     rule_count: int
+    extra_files: dict[Path, str] = field(default_factory=dict, repr=False)
 
 
 def load_nodes(source: str, target: str) -> list[dict]:
@@ -104,8 +105,9 @@ def build_export(args: Namespace, nodes: list[dict], report: Progress, hop2=None
             raise InputError("指定出口应为 IPv4 地址，也可以留空。") from None
     if args.no_verify and args.exit_ip:
         raise InputError("指定出口 IP 时必须启用出口验证。")
-    if args.out and Path(args.out).suffix.lower() not in {".yaml", ".yml"}:
-        raise InputError("输出文件必须使用 .yaml 或 .yml 扩展名。")
+    allowed = {".conf"} if args.target == mobile.IOS else {".yaml", ".yml"}
+    if args.out and Path(args.out).suffix.lower() not in allowed:
+        raise InputError(f"输出文件请使用 {mobile.extension(args.target)} 扩展名。")
 
     # The UI has already filtered, measured and ordered this snapshot.
     args.no_latency = True
@@ -114,7 +116,7 @@ def build_export(args: Namespace, nodes: list[dict], report: Progress, hop2=None
     try:
         primary, candidates = cli._prepare_hop1(nodes, args)
         report("正在构建规则…" if args.no_verify else "正在验证出口 IP 和故障闭锁…")
-        cfg, _, ip, _, _, _ = cli._build_profile(args, primary, candidates, hop2, progress=report)
+        profiles, _, ip, _, _, _ = cli._build_profile(args, primary, candidates, hop2, progress=report)
     except cli.ExitUnavailable:
         raise
     except (ValueError, RuntimeError, KeyError) as exc:
@@ -124,9 +126,11 @@ def build_export(args: Namespace, nodes: list[dict], report: Progress, hop2=None
         if reason.startswith(("IPv6 ", "CFW ", "未找到", "指定出口", "自定义切换", "--exit-ip", "健康检查")):
             raise InputError(reason.splitlines()[0]) from None
         raise InputError("生成失败，请检查节点、落地凭证、分流规则和内核路径。") from None
-    report("正在使用客户端内核校验 YAML…")
+    report("正在转换并检查所选配置…")
     try:
-        checked = not cli.validate_config_file(cfg, **cli._core_kwargs(args)).startswith("skip")
+        rendered, checked = cli.render_profiles(args, profiles)
+    except mobile.MobileError as exc:
+        raise InputError(str(exc)) from None
     except Exception:
         raise InputError("内核校验失败，请检查节点协议、规则和本地 Geo 数据库。") from None
     if not args.out and not args.name and not args.no_verify:
@@ -135,4 +139,7 @@ def build_export(args: Namespace, nodes: list[dict], report: Progress, hop2=None
     else:
         country = "UNKNOWN"
     path = cli.resolve_output_path(args, ip, country).absolute()
-    return Export(path, cli.dump_yaml(cfg), ip, not args.no_verify, checked, len(cfg["rules"]))
+    files = cli.output_files(args, path, rendered)
+    content = files.pop(path)
+    return Export(path, content, ip, not args.no_verify, checked,
+                  cli.rule_size(args.target, profiles[args.target], content), files)

@@ -53,6 +53,9 @@ def package():
 双击 ClashChainBuilder.exe 打开桌面界面。请保留 chain_builder、config 和 scripts。
 首次运行时，如果缺少依赖，会用 uv 或 pip 将依赖安装到当前目录的 .packages。
 命令行示例  .\\chain-builder.exe gui --hop1-count 3
+开启手机导出  .\\chain-builder.exe gui --also-android --also-ios
+也可在窗口左下方勾选 Android 或 iOS 小火箭，或在右上方选择单独生成手机配置。
+手机文件含明文凭据。小火箭请用配置模式，逐条核对落地的「代理通过」，详见 README.md。
 需要另装 Clash Verge / Mihomo 或 Clash Premium 才能测速、验证。
 原便携版用户请解压到新目录，无需复制旧版的 _internal 目录。
 https://github.com/lby56/Clash_chain_builder/releases/tag/v{__version__}
@@ -72,6 +75,7 @@ https://github.com/lby56/Clash_chain_builder/releases/tag/v{__version__}
             assert z.testzip() is None
             assert name + "/chain_builder/plugins/builtin/full_chain.py" in z.namelist()
             assert name + "/config/presets/default.yaml" in z.namelist()
+            assert name + "/chain_builder/mobile.py" in z.namelist()
             assert not any(p.lower().endswith((".pyd", ".dll", ".whl", ".pyc", "/python.exe", "/pythonw.exe"))
                            or "/_internal/" in p for p in z.namelist())
         digest = sha256(archive.read_bytes()).hexdigest()

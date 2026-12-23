@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 )
 import yaml
 
-from . import local_store
+from . import local_store, mobile
 from .output_files import save_output
 from .desktop_style import Choice
 
@@ -41,10 +41,10 @@ class Editor(QDialog):
         self.path = None
         self.original = None
         self.saved = None
-        self.setWindowTitle("编辑 YAML")
+        self.setWindowTitle("编辑配置 · YAML / CONF")
         self.resize(850, 640)
         box = QVBoxLayout(self)
-        self.filename = QLabel("可打开现有 YAML，或直接输入内容后另存。")
+        self.filename = QLabel("可打开 YAML 或小火箭 CONF，也可直接输入内容后另存。")
         self.filename.setTextFormat(Qt.PlainText)
         self.filename.setWordWrap(True)
         box.addWidget(self.filename)
@@ -53,7 +53,7 @@ class Editor(QDialog):
         self.text.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.text.setStyleSheet("background:white; border:1px solid #cdd9e4; padding:8px; border-radius:7px")
         box.addWidget(self.text)
-        self.info = QLabel("文件可能包含凭据。编辑后请保存并重新导入 Clash Verge。")
+        self.info = QLabel("文件可能包含凭据，编辑后请保存并重新导入对应客户端。")
         box.addWidget(self.info)
         tools = QHBoxLayout()
         box.addLayout(tools)
@@ -65,6 +65,8 @@ class Editor(QDialog):
             b = QPushButton(title)
             b.clicked.connect(slot)
             tools.addWidget(b)
+            if slot == self.send:
+                self.import_button = b
             if shortcut:
                 b.setToolTip(shortcut)
                 QShortcut(QKeySequence(shortcut), self).activated.connect(slot)
@@ -80,9 +82,12 @@ class Editor(QDialog):
         if self.discard():
             super().reject()
 
+    def is_conf(self):
+        return self.path is not None and self.path.suffix.lower() == ".conf"
+
     def browse(self):
         if self.discard():
-            path, _ = QFileDialog.getOpenFileName(self, "打开配置", str(self.folder), "YAML (*.yaml *.yml)")
+            path, _ = QFileDialog.getOpenFileName(self, "打开配置", str(self.folder), "配置 (*.yaml *.yml *.conf)")
             if path:
                 self.open(Path(path))
 
@@ -91,14 +96,25 @@ class Editor(QDialog):
             raw = path.read_bytes()
             self.text.setPlainText(raw.decode("utf-8-sig"))
         except (OSError, UnicodeError):
-            QMessageBox.warning(self, "打开失败", "请选择可读取的 UTF-8 YAML 文件。")
+            QMessageBox.warning(self, "打开失败", "请选择可读取的 UTF-8 配置文件。")
             return
         self.original = raw
         self.path = path
+        self.import_button.setEnabled(not self.is_conf())
+        self.info.setText(mobile.IOS_NOTE if self.is_conf() else "请勿公开包含凭据的文件。")
         self.filename.setText(str(path))
         self.text.document().setModified(False)
 
     def check(self):
+        if self.is_conf():
+            try:
+                content = self.text.toPlainText()
+                mobile.check_conf(content, generated=content.startswith("# Clash Chain Builder | Shadowrocket"))
+            except mobile.MobileError as exc:
+                self.info.setText(str(exc))
+                return False
+            self.info.setText("CONF 基础结构通过。请在小火箭中核对节点、代理通过和规则。")
+            return True
         try:
             cfg = yaml.safe_load(self.text.toPlainText())
         except yaml.YAMLError as exc:
@@ -117,13 +133,15 @@ class Editor(QDialog):
         path = self.path
         if save_as or path is None:
             name, _ = QFileDialog.getSaveFileName(
-                self, "保存配置", str(path or self.folder / "chain.yaml"), "YAML (*.yaml *.yml)",
+                self, "保存配置", str(path or self.folder / "chain.yaml"),
+                "Shadowrocket (*.conf)" if self.is_conf() else "YAML (*.yaml *.yml)",
                 options=QFileDialog.DontConfirmOverwrite)
             if not name:
                 return False
             path = Path(name)
-            if path.suffix.lower() not in {".yaml", ".yml"}:
-                path = Path(name + ".yaml")
+            allowed = {".conf"} if self.is_conf() else {".yaml", ".yml"}
+            if path.suffix.lower() not in allowed:
+                path = Path(name + (".conf" if self.is_conf() else ".yaml"))
         try:
             changed = path != self.path or not path.exists() or path.read_bytes() != self.original
         except OSError:
@@ -148,7 +166,7 @@ class Editor(QDialog):
         return True
 
     def send(self):
-        if self.save():
+        if not self.is_conf() and self.save():
             self.accept()
 
 

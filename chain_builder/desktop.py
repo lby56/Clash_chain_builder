@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from . import __version__, cli
+from . import __version__, cli, mobile
 from . import desktop_jobs as jobs
 from .desktop_files import Bookmarks, Editor
 from .desktop_manager import FileManager
@@ -154,7 +154,7 @@ class Options(QDialog):
         self.filename = entry(Path(args.out).name if args.out else args.name, "留空以出口和属地自动命名")
         form.addRow("保存目录", row(self.directory, button("浏览", self.select_dir)))
         form.addRow("文件名", self.filename)
-        layout.addWidget(label("YAML 含节点和落地凭据。请保存在私人目录中。", "muted"))
+        layout.addWidget(label("配置含节点和落地凭据。请保存在私人目录中。", "muted"))
         layout.addLayout(row(None, button("取消", self.reject), button("应用设置", self.accept, "primary")))
 
     def select_dir(self):
@@ -188,8 +188,8 @@ class Options(QDialog):
         args.out = None
         args.name = None
         if name:
-            if not name.lower().endswith((".yml", ".yaml")):
-                name += ".yaml"
+            if not name.lower().endswith((".yml", ".yaml", ".conf")):
+                name += mobile.extension(args.target)
             args.out = str(Path(args.out_dir or cli.DEFAULT_OUT_DIR) / Path(name).name)
 
 
@@ -216,7 +216,8 @@ PRESETS = {
     "default": "默认分流", "ai-strict": "AI 严格分流", "ai-minimal": "AI 最小分流",
     "full-chain": "全链代理", "full-chain-auto": "全链 · 自动第一跳",
 }
-CLIENTS = {"mihomo": "Clash Verge / mihomo", "cfw": "Clash for Windows"}
+CLIENTS = {"mihomo": "Clash Verge / mihomo", "cfw": "Clash for Windows",
+           "android": "Android · Clash Meta", "shadowrocket": "iOS · Shadowrocket"}
 STRATEGIES = {"fallback": "主备切换", "url-test": "延迟择优"}
 
 
@@ -306,7 +307,7 @@ class Window(QMainWindow):
         self.source.textChanged.connect(self.reset_nodes)
         self.shortcut = QShortcut(QKeySequence("Ctrl+O"), self)
         self.shortcut.activated.connect(self.edit)
-        self.client.currentIndexChanged.connect(self.reset_nodes)
+        self.client.currentIndexChanged.connect(self.target_changed)
         self.preset.currentIndexChanged.connect(self.sync)
         self.strategy.currentIndexChanged.connect(self.sync)
         self.ip.textChanged.connect(self.sync)
@@ -355,6 +356,15 @@ class Window(QMainWindow):
         self.disable_ipv6.setToolTip("适用于新生成的配置、测速和验证。请使用规则模式。无法拦截绕过 Clash 的流量。")
         self.disable_ipv6.toggled.connect(self.family_changed)
         box.addWidget(self.disable_ipv6)
+        self.android = QCheckBox("Android")
+        self.android.setChecked(args.also_android)
+        self.android.setToolTip("附加 Clash Meta for Android 配置（.yaml）")
+        self.ios = QCheckBox("iOS 小火箭")
+        self.ios.setChecked(args.also_ios)
+        self.ios.setToolTip("附加 Shadowrocket 配置（.conf）。导入后请确认每条落地的代理通过。")
+        self.android.toggled.connect(self.sync)
+        self.ios.toggled.connect(self.sync)
+        box.addLayout(row(label("同时导出"), self.android, self.ios, None, gap=14))
         return card
 
     def node_list(self):
@@ -458,7 +468,7 @@ class Window(QMainWindow):
         self.body.setEnabled(True)
         self.generate.show()
         self.cancel.hide()
-        self.import_button.setEnabled(bool(self.last_path))
+        self.update_import()
         self.sync()
         if task.isInterruptionRequested() or not self.cancel.isEnabled():
             self.status_text("任务已取消。")
@@ -485,11 +495,29 @@ class Window(QMainWindow):
             self.sync()
             self.status_text("设置已应用。本次启动有效。")
 
+    def target_changed(self):
+        old = self.args.target
+        target = self.args.target = self.client.currentData()
+        if self.args.out and (target == mobile.IOS) != (old == mobile.IOS):
+            self.args.out = str(Path(self.args.out).with_suffix(mobile.extension(target)))
+        if "cfw" in (old, target):
+            self.reset_nodes()
+        else:
+            self.sync()
+            self.status_text(mobile.IOS_NOTE if target == mobile.IOS else "已切换输出格式，所选节点已保留。")
+
     def verification_changed(self):
         self.args.no_verify = not self.verify.isChecked()
         self.sync()
 
     def sync(self):
+        target = self.client.currentData()
+        self.android.setVisible(target != mobile.ANDROID)
+        self.ios.setVisible(target != mobile.IOS)
+        count = 1 + int(target != mobile.ANDROID and self.android.isChecked()) + int(
+            target != mobile.IOS and self.ios.isChecked())
+        self.generate.setText(f"生成 {count} 份配置" if count > 1 else
+                              ("生成 CONF" if target == mobile.IOS else "生成 YAML"))
         n = len(self.chosen)
         auto = self.preset.currentData() == "full-chain-auto" and n < 2 and not self.by_count
         self.preset.setEnabled(not self.args.packs)
@@ -511,7 +539,8 @@ class Window(QMainWindow):
         else:
             end = "自动获取出口 IP" if self.hop2.text() else "待填写落地"
         self.route.steps = [
-            ("本机  /  CLIENT", "Clash Verge" if self.client.currentData() == "mihomo" else "Clash for Windows"),
+            ("客户端  /  CLIENT", {"mihomo": "Clash Verge", "cfw": "Clash for Windows",
+                                   "android": "Clash Meta", "shadowrocket": "Shadowrocket"}[target]),
             ("第一跳  /  HOP 1", first), ("第二跳  /  HOP 2", end),
         ]
         self.route.update()
@@ -739,6 +768,8 @@ class Window(QMainWindow):
     def arguments(self):
         args = copy(self.args)
         args.target = self.client.currentData()
+        args.also_android = self.android.isChecked()
+        args.also_ios = self.ios.isChecked()
         args.preset = self.preset.currentData()
         args.strategy = self.strategy.currentData()
         args.no_verify = not self.verify.isChecked()
@@ -794,20 +825,31 @@ class Window(QMainWindow):
             self.build()
 
     def finish_export(self, export):
+        saved = []
+        files = {export.path: export.content, **export.extra_files}
         try:
-            self.last_path = save_output(export.path, export.content.encode("utf-8"))
+            for path, content in files.items():
+                saved.append(save_output(path, content.encode("utf-8")))
         except OSError:
-            self.status_text("无法保存文件，请在高级设置中检查保存目录和文件名。", True)
+            self.status_text(f"已保存 {len(saved)} 份，写入 {path.name} 失败，请检查目录和文件名。", True)
             return
-        self.import_button.setEnabled(True)
+        self.last_path = saved[0]
+        self.update_import()
         result = f"出口 {export.exit_ip}" if export.verified else "未验证公网出口"
         result += " · 仅 IPv4" if self.disable_ipv6.isChecked() else " · 双栈"
         if not export.checked:
             result += " · 未找到内核，未做内核校验"
-        if self.last_path != export.path:
+        if saved != list(files):
             result += " · 已保留同名原件"
-        self.status_text(f"已生成 {export.rule_count} 条规则 · {result}\n{self.last_path}",
-                         not (export.checked and export.verified))
+        title = f"已生成 {len(saved)} 份配置" if len(saved) > 1 else f"已生成 {export.rule_count} 条规则"
+        detail = str(self.last_path) if len(saved) == 1 else "请在「文件管理」中查看。"
+        if any(p.suffix.lower() == ".conf" for p in saved):
+            detail = mobile.IOS_NOTE
+        self.status_text(f"{title} · {result}\n{detail}", not (export.checked and export.verified))
+        self.status.setToolTip("\n".join(map(str, saved)))
+
+    def update_import(self):
+        self.import_button.setEnabled(bool(self.last_path and self.last_path.suffix.lower() != ".conf"))
 
     def folder(self):
         if self.args.out:
@@ -819,7 +861,7 @@ class Window(QMainWindow):
         send = dialog.exec()
         if dialog.current != self.last_path:
             self.last_path = dialog.current
-            self.import_button.setEnabled(bool(self.last_path))
+            self.update_import()
             self.status_text(f"当前配置  {self.last_path}" if self.last_path else "请选择或生成配置。")
         if send:
             self.send_verge()
@@ -831,7 +873,7 @@ class Window(QMainWindow):
         send = dialog.exec()
         if dialog.saved:
             self.last_path = dialog.saved
-            self.import_button.setEnabled(True)
+            self.update_import()
             self.status_text(f"已保存 {dialog.saved}")
             if send:
                 self.send_verge()
@@ -840,6 +882,9 @@ class Window(QMainWindow):
         path = self.last_path
         if not path or not path.is_file():
             self.status_text("请先生成配置或在编辑器中保存文件。", True)
+            return
+        if path.suffix.lower() == ".conf":
+            self.status_text("请将 .conf 文件传到 iPhone 或 iPad，在小火箭的配置页导入。", True)
             return
         require_ipv4 = self.disable_ipv6.isChecked()
         self.status_text("正在等待 Clash Verge 读取本机配置，最多 60 秒…")

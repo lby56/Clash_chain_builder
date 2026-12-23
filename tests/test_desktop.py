@@ -206,3 +206,42 @@ def test_ipv6_toggle_filters_nodes_and_updates_export(window, monkeypatch):
     cfg = yaml.safe_load(w.last_path.read_bytes())
     assert cfg["ipv6"] is cfg["dns"]["ipv6"] is False
     assert "仅 IPv4" in w.status.text()
+
+
+def test_mobile_export_and_editor(window, tmp_path, monkeypatch):
+    w = window
+    monkeypatch.setattr(cli, "validate_config_file", lambda *a, **kw: "ok")
+    w.load()
+    wait(w)
+    assert not w.android.isChecked() and not w.ios.isChecked()
+    w.android.setChecked(True)
+    w.ios.setChecked(True)
+    assert "3 份" in w.generate.text()
+    w.generate.click()
+    wait(w)
+    assert w.last_path == tmp_path / "export.yaml", w.status.text()
+    assert w.import_button.isEnabled()
+    assert (tmp_path / "export_android.yaml").is_file()
+    path = tmp_path / "export_shadowrocket.conf"
+    raw = path.read_text("utf-8")
+    assert "CHAIN = url-test,HOP2-01,HOP2-02," in raw
+    manager = FileManager(w, tmp_path, path)
+    assert manager.selected() == path and not manager.actions[-1].isEnabled()
+    editor = Editor(w, tmp_path, path)
+    assert not editor.import_button.isEnabled() and editor.check()
+    editor.text.setPlainText(raw.replace("chain=HOP1-01", "chain=HOP1-02"))
+    assert not editor.save() and path.read_text("utf-8") == raw
+    editor.text.setPlainText(raw + "# comment")
+    editor.text.document().setModified(True)
+    assert editor.save() and path.read_text("utf-8").endswith("# comment")
+    w.android.setChecked(False)
+    w.client.setCurrentIndex(w.client.findData("shadowrocket"))
+    assert w.chosen == ["A", "B"] and w.ios.isHidden()
+    assert w.generate.text() == "生成 CONF"
+    w.generate.click()
+    wait(w)
+    assert w.last_path == tmp_path / "export.conf" and not w.import_button.isEnabled()
+    assert w.last_path.read_text("utf-8") == raw
+    w.client.setCurrentIndex(w.client.findData("android"))
+    assert w.chosen == ["A", "B"] and w.android.isHidden()
+    assert w.args.out == str(tmp_path / "export.yaml")

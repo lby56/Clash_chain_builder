@@ -1,4 +1,4 @@
-"""Browse local YAML profiles without reading their credentials into a file index."""
+"""Browse local YAML and CONF profiles without reading their credentials into a file index."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -110,6 +110,8 @@ class FileManager(QDialog):
         enabled = self.selected() is not None
         for button in self.actions:
             button.setEnabled(enabled)
+        if enabled and self.selected().suffix.lower() == ".conf":
+            self.actions[-1].setEnabled(False)
 
     def refresh(self, prefer=None):
         prefer = prefer or self.selected()
@@ -120,7 +122,7 @@ class FileManager(QDialog):
         try:
             if self.folder.exists():
                 for path in self.folder.iterdir():
-                    if path.suffix.lower() not in {".yml", ".yaml"} or query not in path.name.casefold():
+                    if path.suffix.lower() not in {".yml", ".yaml", ".conf"} or query not in path.name.casefold():
                         continue
                     if path.is_symlink() or not path.is_file():
                         continue
@@ -154,7 +156,7 @@ class FileManager(QDialog):
         self.update_actions()
         message = "双击可编辑。生成、复制或另存为时自动编号，原文件保留。"
         if not rows:
-            message = "没有匹配的配置，请更换关键词。" if query else "此目录中暂无 YAML 配置。"
+            message = "没有匹配的配置，请更换关键词。" if query else "此目录中暂无 YAML 或 CONF 配置。"
         self.note.setText(error or message)
 
     def change_folder(self, path):
@@ -219,8 +221,11 @@ class FileManager(QDialog):
         if not name or name in {".", ".."} or re.search(r'[\\/:*?"<>|\x00-\x1f]', name):
             self.note.setText("请输入有效文件名，不要包含路径。")
             return
-        if not name.lower().endswith((".yaml", ".yml")):
+        if not name.lower().endswith((".yaml", ".yml", ".conf")):
             name += path.suffix
+        if (path.suffix.lower() == ".conf") != name.lower().endswith(".conf"):
+            self.note.setText("重命名不能转换 YAML / CONF 格式，请在主界面选择对应客户端生成。")
+            return
         target = path.with_name(name)
         if name == path.name:
             return
@@ -253,6 +258,6 @@ class FileManager(QDialog):
 
     def send(self):
         path = self.selected_file()
-        if path:
+        if path and path.suffix.lower() != ".conf":
             self.current = path
             self.accept()

@@ -42,7 +42,7 @@ def package():
     out.parent.mkdir(exist_ok=True)
     paths = subprocess.check_output([
         "git", "ls-files", "-z", "--", "chain_builder/*.py", "config/*.yaml", "config/*.md",
-        "README.md", "LICENSE", "img/desktop.png", "img/file-manager.png",
+        "README.md", "LICENSE", "img/desktop.png", "img/file-manager.png", "img/platforms.png",
     ], cwd=ROOT).decode().rstrip("\0").split("\0")
     paths.append("scripts/launch_windows.py")
     with TemporaryDirectory(dir=out.parent) as tmp:
@@ -53,6 +53,8 @@ def package():
 双击 ClashChainBuilder.exe 打开桌面界面。请保留 chain_builder、config 和 scripts。
 首次运行时，如果缺少依赖，会用 uv 或 pip 将依赖安装到当前目录的 .packages。
 命令行示例  .\\chain-builder.exe gui --hop1-count 3
+默认分流中有九类海外平台走固定落地。视频、下载和游戏更新也可能消耗落地流量。
+点「平台分流」调整类别。保留旧版分流可使用  .\\chain-builder.exe gui --platforms none
 开启手机导出  .\\chain-builder.exe gui --also-android --also-ios
 也可在窗口左下方勾选 Android 或 iOS 小火箭，或在右上方选择单独生成手机配置。
 手机文件含明文凭据。小火箭请用配置模式，逐条核对落地的「代理通过」，详见 README.md。
@@ -76,6 +78,9 @@ https://github.com/lby56/Clash_chain_builder/releases/tag/v{__version__}
             assert name + "/chain_builder/plugins/builtin/full_chain.py" in z.namelist()
             assert name + "/config/presets/default.yaml" in z.namelist()
             assert name + "/chain_builder/mobile.py" in z.namelist()
+            assert name + "/img/platforms.png" in z.namelist()
+            assert all(name + "/config/packs/" + f.name in z.namelist()
+                       for f in (ROOT / "config/packs").glob("platform-*.yaml"))
             assert not any(p.lower().endswith((".pyd", ".dll", ".whl", ".pyc", "/python.exe", "/pythonw.exe"))
                            or "/_internal/" in p for p in z.namelist())
         digest = sha256(archive.read_bytes()).hexdigest()

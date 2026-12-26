@@ -1,9 +1,9 @@
 id: default
-name: 默认组合（AI、Google 和 Ping0→HOP2 / 国内→DIRECT / 其余→HOP1）
-version: 4
+name: 默认分流（海外主流平台走第二跳）
+version: 5
 description: >
-  Anthropic、OpenAI、Meta AI（含登录与共享资源）、Ping0 及 Google（含 Gemini、AI Studio、NotebookLM、YouTube、Antigravity、Gmail）强制第二跳；
-  内网与国内常用站直连；其余境外走第一跳机场。
+  AI、Google、Ping0 和勾选的海外主流平台使用固定落地。
+  内网与国内常用站直连，其余境外流量走第一跳。
 compose:
   - private-direct
   - anthropic
@@ -15,10 +15,14 @@ compose:
   - ping0
   - openai-sidechannel
   - google
+  - platform-social
+  - platform-messaging
+  - platform-ai
+  - platform-media
+  - platform-dev
+  - platform-work
+  - platform-shopping
+  - platform-games
+  - platform-info
   - cn-direct
 match: hop1
-
-notes: |
-  合并时按各 pack.priority 降序排列 rules，再追加 MATCH,$HOP1。
-  Sentry / Datadog 等侧信道由 anthropic-sidechannel / openai-sidechannel 匹配。
-  Google Cloud Storage 也命中 google 包。

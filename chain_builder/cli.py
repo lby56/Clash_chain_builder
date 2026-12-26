@@ -25,7 +25,7 @@ from .hop2 import parse_hop2
 from .ipv4_only import ipv4_candidates, ipv6_literal
 from .output_files import save_output
 from .plugins.registry import list_plugins
-from .ruleset import load_all_packs, load_all_presets
+from .ruleset import load_all_packs, load_all_presets, platform_packs
 from .tui import filter_proxies, measure_latencies, pick_hop1
 from .subscriptions import subscription_exit
 from .verify import ExitUnavailable, validate_config_file, verify_chain, verify_fixed_exit
@@ -96,9 +96,14 @@ def _resolve_build_rules(args: argparse.Namespace):
     if getattr(args, "target", "mihomo") == "cfw":
         from .cfw import validate_custom_rules
         validate_custom_rules(extra or [])
+    packs = getattr(args, "packs", None)
+    if getattr(args, "platforms", None) is not None:
+        if packs or getattr(args, "preset", None) not in {None, "default"}:
+            raise ValueError("--platforms 仅用于默认分流，不能与自定义规则包或其他预设一起使用")
+        packs = platform_packs(args.platforms)
     ruleset, plugins, label = resolve_rules_source(
         getattr(args, "preset", None),
-        packs=getattr(args, "packs", None),
+        packs=packs,
         match=getattr(args, "match_default", None),
         extra_rules=extra,
     )
@@ -353,9 +358,9 @@ def cmd_wizard(args: argparse.Namespace) -> None:
     apply_mode_flags(args)
     is_full = args.preset in {"full-chain", "full-chain-auto"}
     flow = (
-        "订阅 → 填第二跳 → 自动筛选第一跳 → 验证出口 → 输出 YAML"
+        "订阅 → 填第二跳 → 自动筛选第一跳 → 验证出口 → 输出配置"
         if args.preset == "full-chain-auto" else
-        "订阅 → 填第二跳 → 选第一跳 → 验证出口 → 输出 YAML"
+        "订阅 → 填第二跳 → 选第一跳 → 验证出口 → 输出配置"
     )
     console.print(Panel.fit(
         "[bold]Clash 链式代理构建器[/]\n" + flow,
@@ -505,7 +510,7 @@ def cmd_list_presets(_: argparse.Namespace) -> None:
             p.id,
             p.target,
             str(p.priority),
-            str(len(p.rules)),
+            str(len(p.rules) + len(p.domains)),
             (p.description or "")[:40],
         )
     console.print(table2)
@@ -553,6 +558,7 @@ def cmd_show_ruleset(args: argparse.Namespace) -> None:
     ns = argparse.Namespace(
         preset=args.preset,
         packs=args.packs,
+        platforms=args.platforms,
         match_default=args.match_default,
         rules_file=args.rules_file,
         strict_full_chain=False,
@@ -600,7 +606,12 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--gui", action="store_true", help="打开桌面界面，用同一组参数预填设置")
     sub = ap.add_subparsers(dest="cmd")
 
+    def add_platforms(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--platforms", default=None if p is ap else argparse.SUPPRESS,
+                       help="默认分流的第二跳平台类别，默认 all，none 保留原分流，也可指定 social,dev 等")
+
     def add_common(p: argparse.ArgumentParser) -> None:
+        add_platforms(p)
         p.add_argument("--target", type=mobile.target_name, choices=mobile.TARGETS,
                        default=None if p is ap else argparse.SUPPRESS,
                        help="主输出客户端（android 为 Clash Meta，shadowrocket 也可写 ios）")
@@ -700,6 +711,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_find_core)
 
     p = sub.add_parser("show-ruleset", help="预览合并后的分流规则")
+    add_platforms(p)
     p.add_argument("--preset", default="default")
     p.add_argument("--packs", default=None)
     p.add_argument("--match-default", choices=["hop1", "hop2", "chain", "direct", "reject"])

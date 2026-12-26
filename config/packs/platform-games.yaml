@@ -1,0 +1,93 @@
+id: platform-games
+name: 游戏与商店
+description: Steam、Epic、Xbox、PlayStation、Nintendo、Battle.net、Riot、EA、Ubisoft、GOG、Roblox、Minecraft
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+
+# Each suffix also gets DNS and sniffer entries.
+domains:
+  # Steam / Valve (international) / Epic
+  - steampowered.com
+  - steamcommunity.com
+  - steamstatic.com
+  - steamcontent.com
+  - steamusercontent.com
+  - steamserver.net
+  - steamgames.com
+  - steam-chat.com
+  - steamdeck.com
+  - steamcdn-a.akamaihd.net
+  - steamcommunity-a.akamaihd.net
+  - steamuserimages-a.akamaihd.net
+  - steamstore-a.akamaihd.net
+  - steamconnecttest.com
+  - valve.net
+  - valvesoftware.com
+  - dota2.com
+  - counter-strike.net
+  - epicgames.com
+  - epicgames.dev
+  - epicgamescdn.com
+  - epicgames.net
+  - epicgamesstore.com
+  - unrealengine.com
+  - fortnite.com
+  - easyanticheat.net
+  # Xbox / PlayStation / Nintendo
+  - xbox.com
+  - xboxlive.com
+  - xboxservices.com
+  - xboxab.com
+  - xboxab.net
+  - xboxplayanywhere.com
+  - gamepass.com
+  - xbx.lv
+  - playstation.com
+  - playstation.net
+  - playstationnetwork.com
+  - sonyentertainmentnetwork.com
+  - nintendo.com
+  - nintendo.net
+  - nintendo.co.jp
+  - nintendo.co.uk
+  - nintendo-europe.com
+  - nintendo.de
+  - nintendo.jp
+  # PC launchers and games
+  - battle.net
+  - blizzard.com
+  - blzstatic.com
+  - blz-contentstack.com
+  - battle.net.edgesuite.net
+  - riotgames.com
+  - riotcdn.net
+  - leagueoflegends.com
+  - lolstatic.com
+  - playvalorant.com
+  - valorant.com
+  - ea.com
+  - origin.com
+  - eaassets-a.akamaihd.net
+  - ubisoft.com
+  - ubisoftconnect.com
+  - ubi.com
+  - uplay.com
+  - gog.com
+  - gog-statics.com
+  - rockstargames.com
+  - roblox.com
+  - rbxcdn.com
+  - minecraft.net
+  - minecraftservices.com
+  - mojang.com
+  - curseforge.com
+  - modrinth.com
+  - hoyoverse.com
+  - hoyolab.com
+  - bungie.net
+  - warframe.com
+  - guildwars2.com
+  - itch.io

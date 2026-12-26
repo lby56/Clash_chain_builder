@@ -123,7 +123,7 @@ def build_export(args: Namespace, nodes: list[dict], report: Progress, hop2=None
         reason = str(exc)
         if "出口不一致" in reason or "无法验证出口" in reason:
             raise InputError(reason.splitlines()[0]) from None
-        if reason.startswith(("IPv6 ", "CFW ", "未找到", "指定出口", "自定义切换", "--exit-ip", "健康检查")):
+        if reason.startswith(("平台分组", "--platforms", "IPv6 ", "CFW ", "未找到", "指定出口", "自定义切换", "--exit-ip", "健康检查")):
             raise InputError(reason.splitlines()[0]) from None
         raise InputError("生成失败，请检查节点、落地凭证、分流规则和内核路径。") from None
     report("正在转换并检查所选配置…")

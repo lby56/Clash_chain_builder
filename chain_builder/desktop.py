@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from . import __version__, cli, mobile
+from . import __version__, cli, mobile, ruleset
 from . import desktop_jobs as jobs
 from .desktop_files import Bookmarks, Editor
 from .desktop_manager import FileManager
@@ -109,6 +109,51 @@ def field(layout, title, widget):
     else:
         block.addLayout(widget)
     layout.addLayout(block)
+
+
+class PlatformDialog(QDialog):
+    """Choose optional second-hop categories while retaining the base rules."""
+    def __init__(self, parent, selected):
+        super().__init__(parent)
+        self.setWindowTitle("平台分流 · 固定第二跳")
+        self.resize(660, min(755, self.screen().availableGeometry().height() - 80))
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 18, 22, 18)
+        layout.setSpacing(12)
+        layout.addWidget(label("选择经固定落地访问的平台", "heading"))
+        hint = label("视频、下载和游戏更新也会消耗落地流量。取消勾选后仍按原有规则分流。", "muted")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        body, items = panel("card")
+        self.checks = {}
+        packs = ruleset.load_all_packs()
+        for key in ruleset.platform_ids():
+            pack = packs["platform-" + key]
+            check = QCheckBox(pack.name)
+            check.setChecked(key in selected)
+            self.checks[key] = check
+            items.addWidget(check)
+            desc = label(pack.description, "muted")
+            desc.setWordWrap(True)
+            desc.setIndent(23)
+            items.addWidget(desc)
+        items.setSpacing(6)
+        items.addStretch()
+        scroll.setWidget(body)
+        layout.addWidget(scroll, 1)
+        layout.addLayout(row(button("全选", lambda: self.choose(True), "minor"),
+                             button("恢复原分流", lambda: self.choose(False), "minor"), None,
+                             button("取消", self.reject), button("应用", self.accept, "primary")))
+
+    def choose(self, checked):
+        for box in self.checks.values():
+            box.setChecked(checked)
+
+    def selection(self):
+        return [key for key, box in self.checks.items() if box.isChecked()]
 
 
 class Options(QDialog):
@@ -234,6 +279,8 @@ class Window(QMainWindow):
         self.last_path = None
         self.resolved = None
         self.by_count = False
+        self.platform_ids = ruleset.platform_ids()
+        self.selected_platforms = ruleset.select_platforms(args.platforms, self.platform_ids)
         self.setWindowTitle("Clash Chain Builder  ·  链式代理配置")
         self.setWindowIcon(icon("link", "white", 48, True))
         self.setMinimumSize(928, 610)
@@ -345,6 +392,9 @@ class Window(QMainWindow):
         self.summary.setWordWrap(True)
         self.summary.setMinimumHeight(38)
         box.addWidget(self.summary)
+        self.platform_button = button("平台分流", self.platform_settings, "minor")
+        self.platform_button.setToolTip("选择经固定第二跳访问的平台类别，取消全部可恢复原有分流。")
+        box.addWidget(self.platform_button)
         box.addStretch()
         self.verify = QCheckBox("生成前验证出口 IP")
         self.verify.setToolTip("无法获取 IP 时也可选择跳过验证并继续生成。")
@@ -495,6 +545,13 @@ class Window(QMainWindow):
             self.sync()
             self.status_text("设置已应用。本次启动有效。")
 
+    def platform_settings(self):
+        dialog = PlatformDialog(self, self.selected_platforms)
+        if dialog.exec():
+            self.selected_platforms = dialog.selection()
+            self.sync()
+            self.status_text("平台选择已应用。生成配置后导入客户端即可生效。")
+
     def target_changed(self):
         old = self.args.target
         target = self.args.target = self.client.currentData()
@@ -545,6 +602,9 @@ class Window(QMainWindow):
         ]
         self.route.update()
         preset = self.preset.currentData()
+        self.platform_button.setVisible(preset == "default" and not self.args.packs and not self.args.strict_full_chain)
+        total = len(self.platform_ids)
+        self.platform_button.setText(f"平台分流    {len(self.selected_platforms)} / {total} 类经第二跳")
         if self.args.packs:
             desc = "使用自定义规则包，可在高级设置中修改。"
         elif auto:
@@ -552,7 +612,9 @@ class Window(QMainWindow):
         elif preset.startswith("full-chain"):
             desc = "规则模式下全部流量经第二跳，按需开启 TUN。"
         elif preset == "default":
-            desc = "AI、Google 和 Ping0 走第二跳。\n国内直连，其他境外流量走第一跳。"
+            desc = ("AI、Google、Ping0 和所选平台走第二跳。" if self.selected_platforms
+                    else "AI、Google 和 Ping0 走第二跳。")
+            desc += "\n国内直连，其他境外流量走第一跳。"
         else:
             desc = "AI 核心域名和 Ping0 经第二跳。" + ("含登录与共享资源。" if preset == "ai-strict" else "不加载共享资源包。")
         if self.args.strict_full_chain or self.args.match_default:
@@ -771,6 +833,9 @@ class Window(QMainWindow):
         args.also_android = self.android.isChecked()
         args.also_ios = self.ios.isChecked()
         args.preset = self.preset.currentData()
+        args.platforms = None
+        if args.preset == "default" and not args.packs and self.selected_platforms != self.platform_ids:
+            args.platforms = ",".join(self.selected_platforms) or "none"
         args.strategy = self.strategy.currentData()
         args.no_verify = not self.verify.isChecked()
         args.disable_ipv6 = self.disable_ipv6.isChecked()

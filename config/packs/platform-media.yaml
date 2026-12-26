@@ -1,0 +1,102 @@
+id: platform-media
+name: 影音与直播
+description: Netflix、Disney+、Prime Video、HBO Max、Hulu、Spotify、Twitch、Apple TV、Apple Music、Crunchyroll、Vimeo
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+
+# Each suffix also gets DNS and sniffer entries.
+domains:
+  # Netflix / Disney+ / Hulu
+  - netflix.com
+  - netflix.net
+  - netflix.ca
+  - nflxext.com
+  - nflximg.com
+  - nflximg.net
+  - nflxsearch.net
+  - nflxso.net
+  - nflxvideo.net
+  - netflix.com.edgesuite.net
+  - fast.com
+  - disneyplus.com
+  - disney-plus.net
+  - disney.api.edge.bamgrid.com
+  - bamgrid.com
+  - dssott.com
+  - disney.com
+  - disneystreaming.com
+  - hulu.com
+  - huluim.com
+  - hulustream.com
+  - hulu.jp
+  # Prime Video / HBO / Paramount / Peacock / Apple
+  - primevideo.com
+  - amazonvideo.com
+  - aiv-cdn.net
+  - aiv-delivery.net
+  - media-amazon.com
+  - pv-cdn.net
+  - max.com
+  - hbomax.com
+  - hbo.com
+  - hbonow.com
+  - hbomaxcdn.com
+  - hbogo.com
+  - paramountplus.com
+  - cbsaavideo.com
+  - cbsivideo.com
+  - peacocktv.com
+  - tv.apple.com
+  - tv.apple.com.edgesuite.net
+  - tv.apple.com.edgekey.net
+  - play.itunes.apple.com
+  - play-edge.itunes.apple.com
+  - play-edge.apple.com
+  - music.apple.com
+  - audio-ssl.itunes.apple.com
+  # Twitch / Vimeo / Crunchyroll / live and other video
+  - twitch.tv
+  - twitchcdn.net
+  - ttvnw.net
+  - jtvnw.net
+  - twitchsvc.net
+  - ext-twitch.tv
+  - live-video.net
+  - kick.com
+  - vimeo.com
+  - vimeocdn.com
+  - dailymotion.com
+  - dmcdn.net
+  - crunchyroll.com
+  - vrv.co
+  - funimation.com
+  - abema.tv
+  - abema.io
+  - nicovideo.jp
+  - nimg.jp
+  - tver.jp
+  - pluto.tv
+  - tubitv.com
+  # Music
+  - spotify.com
+  - spotifycdn.com
+  - spotifycdn.net
+  - spotify.net
+  - scdn.co
+  - spotify.link
+  - spoti.fi
+  - spotifycharts.com
+  - soundcloud.com
+  - sndcdn.com
+  - tidal.com
+  - tidalhifi.com
+  - deezer.com
+  - dzcdn.net
+  - bandcamp.com
+  - bcbits.com
+  - pandora.com
+  - music-assets.mzstatic.com
+  - audio.itunes.apple.com

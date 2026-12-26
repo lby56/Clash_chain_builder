@@ -1,0 +1,70 @@
+id: platform-ai
+name: AI 与编程助手
+description: Grok、Perplexity、Microsoft Copilot、Cursor、Windsurf、Mistral、Poe、Hugging Face、Midjourney、OpenRouter
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+  - https://docs.github.com/en/copilot/reference/allowlist-reference
+
+# Each suffix also gets DNS and sniffer entries.
+domains:
+  # Additional AI services, model hubs and IDEs
+  - x.ai
+  - grok.com
+  - grok.x.com
+  - grokipedia.com
+  - perplexity.ai
+  - perplexity.com
+  - pplx.ai
+  - ppl-ai-file-upload.s3.amazonaws.com
+  - pplx-res.cloudinary.com
+  - mistral.ai
+  - poe.com
+  - poeusercontent.com
+  - copilot.microsoft.com
+  - copilot.cloud.microsoft
+  - copilotstudio.microsoft.com
+  - githubcopilot.com
+  - copilot-proxy.githubusercontent.com
+  - cursor.com
+  - cursor.sh
+  - cursorapi.com
+  - cursor-cdn.com
+  - cursorvm.com
+  - windsurf.com
+  - codeium.com
+  - codeiumdata.com
+  - openrouter.ai
+  - huggingface.co
+  - hf.co
+  - hf.space
+  - midjourney.com
+  - elevenlabs.io
+  - suno.com
+  - suno.ai
+  - runwayml.com
+  - stability.ai
+  - deepmind.com
+  - together.ai
+  - together.xyz
+  - replicate.com
+  - replicate.delivery
+  - groq.com
+  - character.ai
+  - c.ai
+  - gamma.app
+  - you.com
+  - phind.com
+  - replit.com
+  - replit.dev
+  - v0.dev
+  - v0.app
+  - lovable.dev
+  - bolt.new
+  - claudeusercontent.com
+  - deepinfra.com
+  - openai.fm
+  - chat.com
+  - sora.com

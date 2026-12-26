@@ -1,0 +1,95 @@
+id: platform-shopping
+name: 电商与支付
+description: Amazon、eBay、AliExpress、Shopify、Etsy、Walmart、PayPal、Stripe、Wise、Booking、Airbnb
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+
+# Each suffix also gets DNS and sniffer entries.
+domains:
+  # Amazon retail and country storefronts
+  - amazon.com
+  - amazon.co.uk
+  - amazon.co.jp
+  - amazon.ca
+  - amazon.com.au
+  - amazon.de
+  - amazon.fr
+  - amazon.es
+  - amazon.it
+  - amazon.nl
+  - amazon.in
+  - amazon.sg
+  - amazon.ae
+  - amazon.com.br
+  - amazon.com.mx
+  - amzn.to
+  - amzn.com
+  - amzn.eu
+  - amazonpay.com
+  - amazon-adsystem.com
+  - ssl-images-amazon.com
+  - images-amazon.com
+  # Shops
+  - ebay.com
+  - ebay.co.uk
+  - ebay.de
+  - ebay.com.au
+  - ebay.ca
+  - ebay.fr
+  - ebay.it
+  - ebay.es
+  - ebaystatic.com
+  - ebayimg.com
+  - ebaycdn.net
+  - etsy.com
+  - etsystatic.com
+  - shopify.com
+  - shopifycdn.com
+  - myshopify.com
+  - shop.app
+  - shopifycloud.com
+  - aliexpress.com
+  - aliexpress.us
+  - aliexpress.ru
+  - walmart.com
+  - walmartimages.com
+  - walmart.ca
+  - target.com
+  - bestbuy.com
+  - costco.com
+  - temu.com
+  - shein.com
+  - shein.co.uk
+  - shopee.com
+  - shopee.sg
+  - rakuten.co.jp
+  - rakuten.com
+  # Payments and travel
+  - paypal.com
+  - paypal.me
+  - paypalobjects.com
+  - paypal-community.com
+  - braintreegateway.com
+  - braintree-api.com
+  - stripe.com
+  - stripe.network
+  - stripecdn.com
+  - link.com
+  - wise.com
+  - transferwise.com
+  - payoneer.com
+  - klarna.com
+  - affirm.com
+  - booking.com
+  - bstatic.com
+  - airbnb.com
+  - airbnb.co.uk
+  - muscache.com
+  - agoda.com
+  - expedia.com
+  - tripadvisor.com
+  - uber.com
+  - ubercdn.com

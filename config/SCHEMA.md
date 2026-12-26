@@ -9,6 +9,9 @@ priority: int              # 越大越靠前（建议：process/hop2 300+，dire
 description: string
 sources: [string]          # 调研来源备注
 
+domains:                   # 可选，写小写域名后缀，不要包含 *.、+.、路径或策略
+  - example.org            # 自动生成 DOMAIN-SUFFIX、代理 DNS 策略和嗅探条目
+
 rules:                     # Clash classical 规则，不含策略后缀
   - PROCESS-NAME,claude.exe
   - DOMAIN-SUFFIX,anthropic.com

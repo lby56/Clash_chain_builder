@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 from typing import Iterable
 
 import yaml
@@ -32,6 +33,7 @@ class RulePack:
     version: int = 1
     description: str = ""
     rules: list[str] = field(default_factory=list)
+    domains: list[str] = field(default_factory=list)
     dns_policy_keys: list[str] = field(default_factory=list)
     sniffer_force_domain: list[str] = field(default_factory=list)
     path: Path | None = None
@@ -51,9 +53,16 @@ class RulePack:
         rules = data.get("rules") or []
         if not isinstance(rules, list):
             raise ValueError(f"规则包 {pid} 的 rules 必须是列表")
+        domains = data.get("domains", [])
+        pattern = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
+        if not isinstance(domains, list) or any(
+            not isinstance(d, str) or len(d) > 253 or not re.fullmatch(pattern, d) for d in domains
+        ):
+            raise ValueError(f"规则包 {pid} 的 domains 必须是小写域名列表，不含通配符或策略")
         return cls(
             id=str(pid),
             name=str(data.get("name") or pid),
+            domains=list(dict.fromkeys(domains)),
             target=target,
             priority=int(data.get("priority") or 0),
             version=int(data.get("version") or 1),
@@ -199,6 +208,28 @@ def get_preset(preset_id: str, root: Path | None = None) -> Preset:
     return presets[preset_id]
 
 
+def platform_ids() -> list[str]:
+    return [pid[len("platform-"):] for pid in get_preset("default").compose if pid.startswith("platform-")]
+
+
+def select_platforms(value: str | None, categories: list[str]) -> list[str]:
+    if value is None or value == "all":
+        return list(categories)
+    if value == "none":
+        return []
+    chosen = {s.strip() for s in value.split(",")}
+    if not chosen <= set(categories):
+        raise ValueError("平台分组可选 all、none 或 " + ", ".join(categories))
+    return [category for category in categories if category in chosen]
+
+
+def platform_packs(value: str) -> str:
+    """Keep the default preset's base packs when selecting specific categories."""
+    selected = {"platform-" + key for key in select_platforms(value, platform_ids())}
+    return ",".join(pid for pid in get_preset("default").compose
+                    if not pid.startswith("platform-") or pid in selected)
+
+
 def materialize_rule(rule: str, policy: str) -> str:
     """Append policy to a pack rule line.
 
@@ -268,7 +299,16 @@ def merge_packs(
         if pack.target == "hop1":
             uses_hop1 = True
 
-        for raw in pack.rules:
+        # Use one suffix list for routing, DNS and TLS/HTTP sniffing.
+        for domain in pack.domains:
+            key = "+." + domain
+            if policy in {"CHAIN", "HOP1"}:
+                dns_policy.setdefault(key, [f"https://1.1.1.1/dns-query#{policy}",
+                                            f"https://8.8.8.8/dns-query#{policy}"])
+            if key not in seen_sniffer:
+                seen_sniffer.add(key)
+                sniffer.append(key)
+        for raw in [*pack.rules, *(f"DOMAIN-SUFFIX,{d}" for d in pack.domains)]:
             line = materialize_rule(raw, policy)
             if line in seen_rules:
                 continue

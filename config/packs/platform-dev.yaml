@@ -1,0 +1,117 @@
+id: platform-dev
+name: 开发与云服务
+description: GitHub、GitLab、Docker、npm、PyPI、Stack Overflow、JetBrains、VS Code、AWS 控制台、Cloudflare、Vercel
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+
+# Each suffix also gets DNS and sniffer entries.
+domains:
+  # Source control / CI / code and package distribution
+  - github.com
+  - github.io
+  - github.dev
+  - githubassets.com
+  - githubusercontent.com
+  - githubapp.com
+  - githubstatus.com
+  - github.blog
+  - git.io
+  - ghcr.io
+  - gh.io
+  - gitlab.com
+  - gitlab.io
+  - gitlab.net
+  - gitlab-static.net
+  - bitbucket.org
+  - bitbucket.io
+  - bitbucket.com
+  - sourceforge.net
+  - sourceforge.io
+  - codeberg.org
+  - circleci.com
+  - travis-ci.com
+  - jsdelivr.net
+  - jsdelivr.com
+  - unpkg.com
+  - npmjs.com
+  - npmjs.org
+  - yarnpkg.com
+  - pnpm.io
+  - pypi.org
+  - pypi.io
+  - pythonhosted.org
+  - python.org
+  - conda.io
+  - anaconda.org
+  - anaconda.com
+  - docker.com
+  - docker.io
+  - dockerstatic.com
+  - docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com
+  - quay.io
+  - gcr.io
+  - k8s.io
+  - kubernetes.io
+  - packagist.org
+  - getcomposer.org
+  - golang.org
+  - go.dev
+  - golang.com
+  - crates.io
+  - rust-lang.org
+  - rustup.rs
+  - rubygems.org
+  - nuget.org
+  - maven.org
+  - apache.org
+  - gradle.org
+  - android.com
+  # Developer tools / knowledge
+  - stackoverflow.com
+  - stackexchange.com
+  - superuser.com
+  - serverfault.com
+  - askubuntu.com
+  - stackoverflow.co
+  - sstatic.net
+  - stackoverflow.blog
+  - jetbrains.com
+  - jetbrains.net
+  - jetbrains.org
+  - jetbrains.space
+  - kotlinlang.org
+  - visualstudio.com
+  - vscode.dev
+  - vscode-cdn.net
+  - vscode-unpkg.net
+  - dev.azure.com
+  - learn.microsoft.com
+  - developer.mozilla.org
+  - developer.apple.com
+  - swift.org
+  - dev.to
+  - hashnode.com
+  - postman.com
+  - getpostman.com
+  # Scope to consoles and vendors, not generic customer buckets / shared CDNs
+  - aws.amazon.com
+  - portal.azure.com
+  - cloudflare.com
+  - cloudflarestatus.com
+  - vercel.com
+  - vercel.app
+  - netlify.com
+  - netlify.app
+  - digitalocean.com
+  - render.com
+  - supabase.com
+  - supabase.co
+  - heroku.com
+  - railway.com
+  - railway.app
+  - github-cloud.s3.amazonaws.com
+  - github-production-release-asset-2e65be.s3.amazonaws.com
+  - github-production-user-asset-6210df.s3.amazonaws.com

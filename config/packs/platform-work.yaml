@@ -1,0 +1,109 @@
+id: platform-work
+name: 办公与协作
+description: Microsoft 365、Outlook、Teams、OneDrive、Apple 账户、iCloud、Slack、Zoom、Notion、Figma、Dropbox、Adobe、Canva
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+  - https://learn.microsoft.com/en-us/microsoft-365/enterprise/urls-and-ip-address-ranges
+
+# Each suffix also gets DNS and sniffer entries.
+domains:
+  # Microsoft sign-in / Office / Teams / Outlook / OneDrive
+  - microsoft.com
+  - microsoftonline.com
+  - microsoftonline-p.com
+  - msftauth.net
+  - msftauthimages.net
+  - msauth.net
+  - msauthimages.net
+  - msidentity.com
+  - msftidentity.com
+  - msftstatic.com
+  - msocdn.com
+  - office.com
+  - office.net
+  - office365.com
+  - microsoft365.com
+  - cloud.microsoft
+  - static.microsoft
+  - content.microsoft
+  - microsoftteams.com
+  - skype.com
+  - skypeassets.com
+  - outlook.com
+  - live.com
+  - live.net
+  - livefilestore.com
+  - hotmail.com
+  - onedrive.com
+  - onedrive.net
+  - 1drv.com
+  - 1drv.ms
+  - sharepoint.com
+  - sharepointonline.com
+  - sharepoint-df.com
+  - onenote.com
+  - sway.com
+  - yammer.com
+  # Global Apple services; retain China-specific suffixes and system traffic
+  - appleid.apple.com
+  - account.apple.com
+  - idmsa.apple.com
+  - appleid.cdn-apple.com
+  - icloud.com
+  - icloud.net
+  - icloud-content.com
+  # Messaging, office, meetings and cloud files
+  - slack.com
+  - slack-edge.com
+  - slack-core.com
+  - slack-files.com
+  - slack-imgs.com
+  - slack-msgs.com
+  - slack-redir.net
+  - slackb.com
+  - zoom.us
+  - zoom.com
+  - zoomcdn.net
+  - webex.com
+  - gotomeeting.com
+  - notion.so
+  - notion.com
+  - notion.site
+  - notionusercontent.com
+  - notion-static.com
+  - atlassian.com
+  - atlassian.net
+  - trello.com
+  - trellocdn.com
+  - asana.com
+  - monday.com
+  - miro.com
+  - dropbox.com
+  - dropboxapi.com
+  - dropboxusercontent.com
+  - dropboxstatic.com
+  - dropboxbusiness.com
+  - box.com
+  - boxcdn.net
+  - boxcloud.com
+  - wetransfer.com
+  - proton.me
+  - protonmail.com
+  - protonmail.ch
+  - fastmail.com
+  # Design
+  - figma.com
+  - canva.com
+  - canva.me
+  - canva-apps.com
+  - adobe.com
+  - adobe.io
+  - adobelogin.com
+  - adobecc.com
+  - adobesc.com
+  - behance.net
+  - typekit.net
+  - typekit.com

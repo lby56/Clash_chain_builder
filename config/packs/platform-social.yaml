@@ -1,0 +1,110 @@
+id: platform-social
+name: 社交与社区
+description: X、Facebook、Instagram、Threads、TikTok、Reddit、LinkedIn、Pinterest、Snapchat、Bluesky、Tumblr、Quora
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+
+# Each suffix also gets DNS and sniffer entries.
+domains:
+  # X / Twitter
+  - x.com
+  - twitter.com
+  - twimg.com
+  - t.co
+  - tweetdeck.com
+  - twitteroauth.com
+  - twitterstat.us
+  - twttr.com
+  - twttr.net
+  - twvid.com
+  - ads-twitter.com
+  # Meta / Threads (shared static hosts are already in meta-ai-sidechannel)
+  - meta.com
+  - facebook.com
+  - facebook.net
+  - fb.com
+  - fb.me
+  - fb.watch
+  - fbcdn.com
+  - fbcdn.net
+  - fbsbx.com
+  - cdninstagram.com
+  - tfbnw.net
+  - instagram.com
+  - instagr.am
+  - ig.me
+  - threads.net
+  - threads.com
+  # TikTok international (do not include shared ByteDance roots)
+  - tiktok.com
+  - tiktokv.com
+  - tiktokv.us
+  - tiktokv.eu
+  - tiktokvapp.com
+  - tiktokcdn.com
+  - tiktokcdn-us.com
+  - tiktokcdn-eu.com
+  - tiktokrow-cdn.com
+  - tiktokeu-cdn.com
+  - tiktokstaticb.com
+  - tiktokd.net
+  - tiktokd.org
+  - tiktok-row.net
+  - tiktokshop.com
+  - tiktokglobalshopv.com
+  - tik-tokapi.com
+  - ttwstatic.com
+  - ttlivecdn.com
+  - ttcdn-us.com
+  - ttoverseaus.net
+  - musical.ly
+  - muscdn.com
+  - tiktokcdn.com.akamaized.net
+  - tiktokcdn.com.edgesuite.net
+  - tiktokv.com.edgekey.net
+  # Reddit / LinkedIn / Pinterest / Snapchat
+  - reddit.com
+  - redd.it
+  - redditmedia.com
+  - redditstatic.com
+  - reddituploads.com
+  - redditspace.com
+  - reddithelp.com
+  - reddit.app.link
+  - reddit.map.fastly.net
+  - linkedin.com
+  - licdn.com
+  - lnkd.in
+  - pinterest.com
+  - pinterest.co.uk
+  - pinterest.jp
+  - pin.it
+  - pinimg.com
+  - snapchat.com
+  - snap.com
+  - sc-cdn.net
+  - snapchat.net
+  - snapkit.com
+  - bitmoji.com
+  # Community platforms
+  - bsky.app
+  - bsky.social
+  - bsky.network
+  - bsky.video
+  - bsky.team
+  - tumblr.com
+  - tumblr.co
+  - quora.com
+  - quoracdn.net
+  - mastodon.social
+  - mastodon.online
+  - lemmy.world
+  - pixiv.net
+  - pximg.net
+  - fanbox.cc
+  - patreon.com
+  - patreonusercontent.com
+  - ko-fi.com

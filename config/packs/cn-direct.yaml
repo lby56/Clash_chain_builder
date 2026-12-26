@@ -381,7 +381,7 @@ dns_policy_keys: []
 sniffer_force_domain: []
 
 notes: |
-  默认预设下，Google 命中 google 包走 HOP2，TikTok 国际和 Telegram 走 HOP1。
+  默认预设下，Google、TikTok 国际和 Telegram 由优先级更高的规则送到 HOP2。
   不含 hoyoverse.com / hoyolab.com（国际服）。
   长尾域名依赖 GEOSITE,CN；若需更全可后续加 rule-provider 引用
   blackmatrix7 China_Domain。

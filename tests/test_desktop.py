@@ -245,3 +245,33 @@ def test_mobile_export_and_editor(window, tmp_path, monkeypatch):
     w.client.setCurrentIndex(w.client.findData("android"))
     assert w.chosen == ["A", "B"] and w.android.isHidden()
     assert w.args.out == str(tmp_path / "export.yaml")
+
+
+def test_platform_picker_drives_export_and_respects_other_presets(window, tmp_path, monkeypatch):
+    w = window
+    assert w.platform_button.isVisible() and "9 / 9" in w.platform_button.text()
+    w.load()
+    wait(w)
+    monkeypatch.setattr(cli, "validate_config_file", lambda *a, **kw: "ok")
+
+    def select_two():
+        dialog = QApplication.activeModalWidget()
+        dialog.choose(False)
+        for key in ("messaging", "games"):
+            dialog.checks[key].setChecked(True)
+        dialog.accept()
+
+    QTimer.singleShot(0, select_two)
+    w.platform_button.click()
+    assert "2 / 9" in w.platform_button.text()
+    assert w.arguments().platforms == "messaging,games"
+    w.generate.click()
+    wait(w)
+    cfg = yaml.safe_load((tmp_path / "export.yaml").read_bytes())
+    assert "DOMAIN-SUFFIX,discord.com,CHAIN" in cfg["rules"]
+    assert "DOMAIN-SUFFIX,steamcontent.com,CHAIN" in cfg["rules"]
+    assert "DOMAIN-SUFFIX,netflix.com,CHAIN" not in cfg["rules"]
+    w.preset.setCurrentIndex(w.preset.findData("full-chain"))
+    assert not w.platform_button.isVisible() and w.arguments().platforms is None
+    w.preset.setCurrentIndex(w.preset.findData("default"))
+    assert w.arguments().platforms == "messaging,games"

@@ -88,6 +88,11 @@ def audit() -> None:
     i_ai = next(i for i, r in enumerate(rules) if r == "DOMAIN-SUFFIX,anthropic.com,CHAIN")
     i_cn = next(i for i, r in enumerate(rules) if r.startswith("GEOSITE,CN,"))
     assert i_ai < i_cn
+    for host in ("x.com", "telegram.org", "grok.com", "nflxvideo.net", "docker.io", "office.com",
+                 "paypal.com", "steamcontent.com", "wikipedia.org"):
+        assert rules.index(f"DOMAIN-SUFFIX,{host},CHAIN") < i_cn
+        assert all("#CHAIN" in url for url in cfg["dns"]["nameserver-policy"]["+." + host])
+        assert "+." + host in cfg["sniffer"]["force-domain"]
 
     # no AI suffix accidentally DIRECT
     for r in rules:
@@ -110,7 +115,7 @@ def audit() -> None:
     msg = validate_config_file(cfg)
     print("mihomo -t:", msg)
     print("OK default routing:")
-    print("  Anthropic/OpenAI/Meta AI/Ping0 → CHAIN(hop2→REJECT)")
+    print("  AI/Google/Ping0 and 9 platform categories → CHAIN(hop2→REJECT)")
     print("  CN/private → DIRECT")
     print("  MATCH → HOP1")
     print(f"  rules={len(rules)} dns_policy={len(nsp)} label={label}")

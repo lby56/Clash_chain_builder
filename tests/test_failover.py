@@ -87,8 +87,8 @@ def test_meta_ai_and_ping0_route_through_fixed_exit(preset):
             assert policy[key] and all("#CHAIN" in url for url in policy[key])
             assert key in sniff
     assert rules[-1] == "MATCH,HOP1"
-    assert "DOMAIN-SUFFIX,facebook.com,CHAIN" not in rules
-    assert "DOMAIN-SUFFIX,instagram.com,CHAIN" not in rules
+    for domain in ("facebook.com", "instagram.com"):
+        assert (f"DOMAIN-SUFFIX,{domain},CHAIN" in rules) == (preset == "default")
 
 
 def test_ping0_is_an_ipv4_fallback_only(monkeypatch):

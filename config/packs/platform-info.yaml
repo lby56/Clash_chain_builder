@@ -1,0 +1,94 @@
+id: platform-info
+name: 搜索、资讯与知识
+description: Bing、DuckDuckGo、Yahoo、Wikipedia、BBC、CNN、Reuters、纽约时报、Bloomberg、Medium、Substack、Coursera
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+
+# Each suffix also gets DNS and sniffer entries.
+domains:
+  # Search, reference and education
+  - bing.com
+  - bing.net
+  - bingapis.com
+  - duckduckgo.com
+  - duck.com
+  - brave.com
+  - yahoo.com
+  - yimg.com
+  - yahoo.co.jp
+  - yahooapis.jp
+  - yahoo.net
+  - wikipedia.org
+  - wikimedia.org
+  - wikidata.org
+  - wiktionary.org
+  - wikibooks.org
+  - wikiquote.org
+  - wikisource.org
+  - wikinews.org
+  - wikivoyage.org
+  - mediawiki.org
+  - archive.org
+  - archive.is
+  - archive.ph
+  - britannica.com
+  - arxiv.org
+  - researchgate.net
+  - semanticscholar.org
+  - nature.com
+  - sciencedirect.com
+  - springer.com
+  - ieee.org
+  - doi.org
+  - coursera.org
+  - coursera-apps.org
+  - edx.org
+  - udemy.com
+  - udemycdn.com
+  - khanacademy.org
+  - duolingo.com
+  # News and publishing
+  - bbc.com
+  - bbc.co.uk
+  - bbci.co.uk
+  - bbcimg.co.uk
+  - cnn.com
+  - cnn.io
+  - cnn.net
+  - nyt.com
+  - nytimes.com
+  - nytco.com
+  - wsj.com
+  - wsj.net
+  - washingtonpost.com
+  - reuters.com
+  - reutersmedia.net
+  - bloomberg.com
+  - bwbx.io
+  - theguardian.com
+  - guim.co.uk
+  - apnews.com
+  - ft.com
+  - economist.com
+  - newsweek.com
+  - nbcnews.com
+  - cnbc.com
+  - foxnews.com
+  - abcnews.go.com
+  - npr.org
+  - dw.com
+  - france24.com
+  - aljazeera.com
+  - nhk.or.jp
+  - medium.com
+  - substack.com
+  - substackcdn.com
+  - theverge.com
+  - techcrunch.com
+  - wired.com
+  - mashable.com
+  - businessinsider.com
+  - forbes.com

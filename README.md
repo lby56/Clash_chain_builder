@@ -2,7 +2,7 @@
 
 **这是 [lby56 维护的功能分支](https://github.com/lby56/Clash_chain_builder/tree/feature/fixed-exit-failover)**，由 [chuali-zi/Clash_chain_builder](https://github.com/chuali-zi/Clash_chain_builder) Fork 而来，沿用上游 [MIT 许可证](./LICENSE)。[上游基线](https://github.com/chuali-zi/Clash_chain_builder/tree/0c299a4af59dd4a74137a5cab42c83915a262784) 已支持两跳构建、命令行向导、自动第一跳、Google 基础规则、出口验证和 Clash for Windows 兼容输出。
 
-**[下载 Windows x64 轻量版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.2/ClashChainBuilder-v0.1.0-dev.2-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
+**[下载 Windows x64 轻量版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.3/ClashChainBuilder-v0.1.0-dev.3-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
 
 本 Fork 从 `v0.1.0-dev.1` 开始独立记录开发版本。**Windows 轻量包不含 Python 解释器和第三方依赖**，建议使用本机 64 位 Python 3.12（支持 3.9 至 3.14），并准备好 pip 或 uv。
 
@@ -13,6 +13,7 @@
 **这个分支增加了什么**
 
 - **[固定第二跳，多线路切换](#固定第二跳自动切换多条中转线路)**　自选中转节点和数量，按主备顺序切换，或按完整两跳延迟择优。所有候选共用一个 SOCKS5 落地。
+- **[海外平台分流](#海外平台分流)**　支持按类别选择社交、即时通信、AI、影音、开发、办公、电商、游戏和资讯。默认九类都经过固定落地。
 - **[手机配置导出](#手机配置导出)**　单独生成 Android Clash Meta 的 `.yaml` 或 iOS 小火箭（Shadowrocket）的 `.conf`，也可以和电脑配置一起生成。
 - **[中文桌面界面](#桌面界面与订阅管理)**　支持双击和带参数启动、节点筛选与测速、本地 YAML 和 CONF 编辑、保存后导入 Clash Verge。保留原有命令行入口。
 - **[本地文件管理](#文件管理与防止覆盖)**　搜索、复制、改名、编辑或导入配置。同名文件自动编号，保留原件。
@@ -35,6 +36,7 @@
 | Claude / Anthropic、ChatGPT / OpenAI（含侧信道） | **第二跳**（挂了 → 断连，不漏真实 IP / 机场 IP） |
 | Google（含 YouTube、Antigravity、Gmail、Gemini、Google Cloud） | **第二跳** |
 | Meta AI（含登录和共享资源）、Ping0（`ping0.cc` 及其子域名） | **第二跳** |
+| 下表所列海外平台及其已收录的登录、接口、媒体和下载域名 | **第二跳** |
 | 内网 + 国内常用站 | **DIRECT** |
 | 其余境外 | **第一跳机场** |
 
@@ -49,6 +51,7 @@ License: [MIT](./LICENSE)（可自由使用、修改、分发）。
 - [桌面界面与订阅管理](#桌面界面与订阅管理)
 - [文件管理与防止覆盖](#文件管理与防止覆盖)
 - [全局禁用 IPv6](#全局禁用-ipv6)
+- [海外平台分流](#海外平台分流)
 - [手机配置导出](#手机配置导出)
 - [快速开始](#快速开始)
 - [固定第二跳，自动切换多条中转线路](#固定第二跳自动切换多条中转线路)
@@ -74,7 +77,7 @@ License: [MIT](./LICENSE)（可自由使用、修改、分发）。
 - **TUI 选节点**：拉取订阅后测延迟，表格展示，按序号 / 关键字选择第一跳
 - **自动第一跳（可选）**：`full-chain-auto` 把机场节点写入 YAML，由 mihomo 每 300 秒测速并选延迟最低的第一跳
 - **出口验证**：临时启动目标内核，访问 IP 检测站确认真实出口；并做第二跳故障闭锁检查
-- **可组合分流包**：`config/packs` + `config/presets`，默认 AI 走落地、国内直连、其余走机场
+- **可组合分流包**：`config/packs` + `config/presets`，默认 AI 和主流海外平台走落地、国内直连、其余走机场
 - **命名输出**：分流、普通全链和自动全链分别输出独立文件；也可用 `--name` 自定义文件名
 
 ---
@@ -197,6 +200,43 @@ Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBu
 
 ---
 
+## 海外平台分流
+
+从 `v0.1.0-dev.3` 开始，选择「默认分流」后点「平台分流」，勾选要走固定第二跳的类别。**默认全选**，视频播放、安装包下载和游戏更新命中规则时都会消耗落地流量。选择「恢复原分流」可取消全部新增类别。点击「应用」后重新生成并导入文件，新设置才会生效。
+
+![平台分流选择窗口](./img/platforms.png)
+
+| 分类与规则文件 | 参数 | 平台示例 |
+|---|---|---|
+| [社交与社区](./config/packs/platform-social.yaml) | `social` | X、Facebook、Instagram、Threads、TikTok、Reddit、LinkedIn、Pinterest、Snapchat、Bluesky、Tumblr、Quora |
+| [即时通信](./config/packs/platform-messaging.yaml) | `messaging` | Telegram、WhatsApp、Messenger、Discord、Signal、LINE、KakaoTalk、Viber |
+| [AI 与编程助手](./config/packs/platform-ai.yaml) | `ai` | Grok、Perplexity、Microsoft Copilot、Cursor、Windsurf、Mistral、Poe、Hugging Face、Midjourney、OpenRouter |
+| [影音与直播](./config/packs/platform-media.yaml) | `media` | Netflix、Disney+、Prime Video、HBO Max、Hulu、Spotify、Twitch、Apple TV、Apple Music、Crunchyroll、Vimeo |
+| [开发与云服务](./config/packs/platform-dev.yaml) | `dev` | GitHub、GitLab、Docker、npm、PyPI、Stack Overflow、JetBrains、VS Code、AWS 控制台、Cloudflare、Vercel |
+| [办公与协作](./config/packs/platform-work.yaml) | `work` | Microsoft 365、Outlook、Teams、OneDrive、Apple 账户、iCloud、Slack、Zoom、Notion、Figma、Dropbox、Adobe、Canva |
+| [电商与支付](./config/packs/platform-shopping.yaml) | `shopping` | Amazon、eBay、AliExpress、Shopify、Etsy、Walmart、PayPal、Stripe、Wise、Booking、Airbnb |
+| [游戏与商店](./config/packs/platform-games.yaml) | `games` | Steam、Epic、Xbox、PlayStation、Nintendo、Battle.net、Riot、EA、Ubisoft、GOG、Roblox、Minecraft |
+| [搜索、资讯与知识](./config/packs/platform-info.yaml) | `info` | Bing、DuckDuckGo、Yahoo、Wikipedia、BBC、CNN、Reuters、纽约时报、Bloomberg、Medium、Substack、Coursera |
+
+```powershell
+# 打开界面，预选社交、通信、开发
+.\chain-builder.exe gui --platforms social,messaging,dev
+
+# 导出默认全部类别，附带 Android 和小火箭配置
+.\chain-builder.exe wizard --platforms all --also-android --also-ios
+
+# 仅保留旧版默认分流中的基础规则
+.\chain-builder.exe wizard --platforms none
+
+# 预览选择结果
+.\chain-builder.exe show-ruleset --platforms work,shopping,games --head 0
+```
+
+- `--platforms` 仅适用于 `default`。选择部分分类时，原有 Claude、ChatGPT、Google（含 YouTube）、Meta AI 共享资源、Ping0、内网和国内分流仍然生效。例如取消影音分类后，YouTube 依旧命中 Google 包。自定义 `--packs` 组合可直接引用 `platform-social` 等完整包名。
+- 每个域名后缀同时匹配根域名和子域名。Mihomo 还会生成对应的 DNS 策略和嗅探条目。小火箭沿用显式分流规则，DNS 行为由客户端决定。Telegram 另按[官方公布的网段](https://core.telegram.org/resources/cidr.txt)匹配直接连接 IP 的流量，IPv4 模式仍优先拒绝 IPv6。
+- 域名参考 [domain-list-community](https://github.com/v2fly/domain-list-community)、[Microsoft 365 终结点](https://learn.microsoft.com/en-us/microsoft-365/enterprise/urls-and-ip-address-ranges)及 [Copilot 网络清单](https://docs.github.com/en/copilot/reference/allowlist-reference)。本地规则随版本发布。运行时无需下载这九类域名清单。
+- 没有将整个 Amazon S3、CloudFront 或 Akamai 公共域名交给固定落地。新域名、共享 CDN、纯 IP 游戏服务器和未被客户端接管的流量可能不命中。语音与联机还取决于各跳的 UDP 能力。网站地区限制、订阅权益及登录验证仍由平台决定。
+
 ## 手机配置导出
 
 **只用手机**时，在窗口右上角选 `Android · Clash Meta` 或 `iOS · Shadowrocket`。**电脑和手机一起用**时，保留电脑客户端，在左下角「同时导出」勾选 Android、iOS 小火箭，或两者都选。各文件共用本次选定的中转顺序、SOCKS5 落地和分流预设。默认不附加手机文件。
@@ -259,7 +299,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 uv run python -m chain_builder
 ```
 
-Claude、ChatGPT、Google 服务、Meta AI 和 Ping0 走第二跳落地，国内直连，其余走机场。
+AI、Google 服务、Ping0 和所选海外平台走第二跳落地，国内直连，其余走机场。
 
 ### 固定第二跳，自动切换多条中转线路
 
@@ -349,7 +389,7 @@ output/<第二跳出口IP>_<属地>_full-chain-auto.yaml # --preset full-chain-a
 # 便携版：指定内核文件，不能指向 Clash for Windows.exe 主程序
 $env:CFW_BIN = 'D:\Apps\Clash for Windows\resources\static\files\win\x64\clash-win64.exe'
 
-# 默认分流：AI 和 Google 经两跳，国内直连，其余走机场
+# 默认分流下，AI、Google 和所选海外平台经两跳，国内直连，其余走机场
 uv run python -m chain_builder --target cfw
 
 # 全链 / 自动第一跳
@@ -441,6 +481,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `ping0` | Ping0 主站、IPv4 / IPv6 查询等子域名 → CHAIN |
 | `google-ai` | Gemini、AI Studio、Gemini API、NotebookLM、Vertex AI、Code Assist、Antigravity 等 → CHAIN |
 | `google` | Google 地区域名、YouTube 视频 CDN、Antigravity、Gmail、Gemini、Workspace、Cloud 和 Google IP → CHAIN |
+| `platform-*` | 九个可选的[平台分流包](#海外平台分流) → CHAIN，优先于国内规则 |
 | `cn-direct` | B 站等国内常用 + `GEOSITE,CN` / `GEOIP,CN` → DIRECT |
 | `MATCH` | → **HOP1**（其余境外走机场） |
 
@@ -554,6 +595,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `--filter` | 节点名过滤关键字（如 `日本` / `jp`） |
 | `--full-chain` | 全链模式：全部走第二跳、不设分流；YAML 不嵌入 TUN（向导流程不变） |
 | `--preset` | `config/presets` 名，默认 `default`；或 legacy 插件名 |
+| `--platforms` | 默认分流的平台选择，支持 `all`、`none` 或逗号分隔的类别，例如 `social,games` |
 | `--packs` | 逗号分隔 pack id，临时组合 |
 | `--match-default` | 覆盖 `MATCH`：`hop1` / `hop2` / `chain` / `direct` / `reject` |
 | `--strict-full-chain` | 强制全隧道 `MATCH→CHAIN` |

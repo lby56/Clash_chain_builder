@@ -17,7 +17,7 @@ config/
     openai-sidechannel.yaml # OpenAI 侧信道 → HOP2
     meta-ai.yaml            # Meta AI 和 Meta 账号 → HOP2
     meta-ai-sidechannel.yaml # Facebook、Instagram 登录和共享资源 → HOP2
-    platform-*.yaml         # 九类海外主流平台，默认全部走固定落地
+    platform-*.yaml         # 十类海外主流平台，默认全部走固定落地
     ping0.yaml                # Ping0 主站与子域名 → HOP2
     google-ai.yaml          # Gemini / AI Studio / NotebookLM / Vertex AI 等 → HOP2
     google.yaml             # Google、YouTube、Antigravity、Gmail 等 → HOP2
@@ -55,9 +55,13 @@ rules:
 4. **google** 匹配 Google、YouTube、Antigravity、Gmail 等服务的域名和 Google IP，经 HOP2。`google.cn` 也匹配此包。
 5. **meta-ai + meta-ai-sidechannel** 覆盖 Meta AI、账号登录和图片等共享资源。
 6. **ping0** 将出口检测送往第二跳，优先于国内直连规则。
-7. `platform-*` 包含九个独立平台包，优先级 290。使用 `--platforms none` 可移除这九个包并保留原有规则，详见[平台清单](../README.md#海外平台分流)。
+7. `platform-*` 包含十个可选平台包，优先级 290。使用 `--platforms none` 可移除这些包并保留原有规则，详见[平台清单](../README.md#海外平台分流)。
 8. **cn-direct** 将 B 站等国内常用服务及命中 `GEOSITE,CN` / `GEOIP,CN` 的流量直连。
 9. **MATCH → hop1** 将其余流量送往第一跳机场。
+
+## 微软服务
+
+`platform-microsoft` 可以单独选择，也可和办公、开发、游戏等类别一起使用。不同包共享同一域名时会自动去重。默认将微软服务及匹配的更新下载送往固定第二跳，具体范围见[微软服务说明](../README.md#微软服务)。
 
 ## Meta AI 和 Ping0
 

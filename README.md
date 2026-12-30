@@ -2,7 +2,7 @@
 
 **这是 [lby56 维护的功能分支](https://github.com/lby56/Clash_chain_builder/tree/feature/fixed-exit-failover)**，由 [chuali-zi/Clash_chain_builder](https://github.com/chuali-zi/Clash_chain_builder) Fork 而来，沿用上游 [MIT 许可证](./LICENSE)。[上游基线](https://github.com/chuali-zi/Clash_chain_builder/tree/0c299a4af59dd4a74137a5cab42c83915a262784) 已支持两跳构建、命令行向导、自动第一跳、Google 基础规则、出口验证和 Clash for Windows 兼容输出。
 
-**[下载 Windows x64 轻量版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.3/ClashChainBuilder-v0.1.0-dev.3-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
+**[下载 Windows x64 轻量版](https://github.com/lby56/Clash_chain_builder/releases/download/v0.1.0-dev.4/ClashChainBuilder-v0.1.0-dev.4-windows-x64.zip)** · [开发版发布记录及 SHA-256](https://github.com/lby56/Clash_chain_builder/releases)
 
 本 Fork 从 `v0.1.0-dev.1` 开始独立记录开发版本。**Windows 轻量包不含 Python 解释器和第三方依赖**，建议使用本机 64 位 Python 3.12（支持 3.9 至 3.14），并准备好 pip 或 uv。
 
@@ -13,7 +13,7 @@
 **这个分支增加了什么**
 
 - **[固定第二跳，多线路切换](#固定第二跳自动切换多条中转线路)**　自选中转节点和数量，按主备顺序切换，或按完整两跳延迟择优。所有候选共用一个 SOCKS5 落地。
-- **[海外平台分流](#海外平台分流)**　支持按类别选择社交、即时通信、AI、影音、开发、办公、电商、游戏和资讯。默认九类都经过固定落地。
+- **[海外平台分流](#海外平台分流)**　支持按类别选择社交、即时通信、AI、影音、开发、办公、[微软服务](#微软服务)、电商、游戏和资讯。默认十类都经过固定落地。
 - **[手机配置导出](#手机配置导出)**　单独生成 Android Clash Meta 的 `.yaml` 或 iOS 小火箭（Shadowrocket）的 `.conf`，也可以和电脑配置一起生成。
 - **[中文桌面界面](#桌面界面与订阅管理)**　支持双击和带参数启动、节点筛选与测速、本地 YAML 和 CONF 编辑、保存后导入 Clash Verge。保留原有命令行入口。
 - **[本地文件管理](#文件管理与防止覆盖)**　搜索、复制、改名、编辑或导入配置。同名文件自动编号，保留原件。
@@ -214,6 +214,7 @@ Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBu
 | [影音与直播](./config/packs/platform-media.yaml) | `media` | Netflix、Disney+、Prime Video、HBO Max、Hulu、Spotify、Twitch、Apple TV、Apple Music、Crunchyroll、Vimeo |
 | [开发与云服务](./config/packs/platform-dev.yaml) | `dev` | GitHub、GitLab、Docker、npm、PyPI、Stack Overflow、JetBrains、VS Code、AWS 控制台、Cloudflare、Vercel |
 | [办公与协作](./config/packs/platform-work.yaml) | `work` | Microsoft 365、Outlook、Teams、OneDrive、Apple 账户、iCloud、Slack、Zoom、Notion、Figma、Dropbox、Adobe、Canva |
+| [微软服务](./config/packs/platform-microsoft.yaml) | `microsoft` | 微软账号、Microsoft 365、Outlook、Teams、OneDrive、Copilot、Bing、Edge、Azure、Visual Studio、Xbox、Microsoft Store、Windows Update |
 | [电商与支付](./config/packs/platform-shopping.yaml) | `shopping` | Amazon、eBay、AliExpress、Shopify、Etsy、Walmart、PayPal、Stripe、Wise、Booking、Airbnb |
 | [游戏与商店](./config/packs/platform-games.yaml) | `games` | Steam、Epic、Xbox、PlayStation、Nintendo、Battle.net、Riot、EA、Ubisoft、GOG、Roblox、Minecraft |
 | [搜索、资讯与知识](./config/packs/platform-info.yaml) | `info` | Bing、DuckDuckGo、Yahoo、Wikipedia、BBC、CNN、Reuters、纽约时报、Bloomberg、Medium、Substack、Coursera |
@@ -234,8 +235,25 @@ Windows 通过当前用户的 DPAPI 加密存储到 `%LOCALAPPDATA%\ClashChainBu
 
 - `--platforms` 仅适用于 `default`。选择部分分类时，原有 Claude、ChatGPT、Google（含 YouTube）、Meta AI 共享资源、Ping0、内网和国内分流仍然生效。例如取消影音分类后，YouTube 依旧命中 Google 包。自定义 `--packs` 组合可直接引用 `platform-social` 等完整包名。
 - 每个域名后缀同时匹配根域名和子域名。Mihomo 还会生成对应的 DNS 策略和嗅探条目。小火箭沿用显式分流规则，DNS 行为由客户端决定。Telegram 另按[官方公布的网段](https://core.telegram.org/resources/cidr.txt)匹配直接连接 IP 的流量，IPv4 模式仍优先拒绝 IPv6。
-- 域名参考 [domain-list-community](https://github.com/v2fly/domain-list-community)、[Microsoft 365 终结点](https://learn.microsoft.com/en-us/microsoft-365/enterprise/urls-and-ip-address-ranges)及 [Copilot 网络清单](https://docs.github.com/en/copilot/reference/allowlist-reference)。本地规则随版本发布。运行时无需下载这九类域名清单。
+- 域名参考 [domain-list-community](https://github.com/v2fly/domain-list-community)、[Microsoft 365 终结点](https://learn.microsoft.com/en-us/microsoft-365/enterprise/urls-and-ip-address-ranges)及 [Copilot 网络清单](https://docs.github.com/en/copilot/reference/allowlist-reference)。本地规则随版本发布。运行时无需下载这些域名清单。
 - 没有将整个 Amazon S3、CloudFront 或 Akamai 公共域名交给固定落地。新域名、共享 CDN、纯 IP 游戏服务器和未被客户端接管的流量可能不命中。语音与联机还取决于各跳的 UDP 能力。网站地区限制、订阅权益及登录验证仍由平台决定。
+
+### 微软服务
+
+`v0.1.0-dev.4` 在「默认分流 → 平台分流」中增加「微软服务」。该类别可独立开启，包含个人账号与 Entra ID 登录、Microsoft 365、Teams、OneDrive、SharePoint、Copilot、Bing、MSN、Edge、Azure 门户与管理接口、Visual Studio、Xbox 和商店。**Windows Update、Microsoft Store 和 Office 的匹配下载也会使用第二跳，可能消耗较多流量。**
+
+```powershell
+# 保留基础规则，在可选分类中只开启微软服务
+.\chain-builder.exe gui --platforms microsoft
+
+# 预览微软和开发类的组合
+.\chain-builder.exe show-ruleset --platforms microsoft,dev --head 0
+```
+
+- 旧版「办公与协作」「开发与云服务」「AI 与编程助手」「游戏与商店」「搜索、资讯与知识」保留原有范围。多个分类命中同一域名时仍使用第二跳，合并阶段会去重。取消微软分类后，上述分类已覆盖的域名仍可能经第二跳。
+- Edge 根据所访问的网站分流。不会将浏览器或系统服务进程的全部请求强制送到第二跳。仅收录部分专用的 Azure 资源域名，避免整段匹配 `windows.net`、`azureedge.net`、`azurefd.net`、`azurewebsites.net` 等共享域名。未给 `msftconnecttest.com` 和 `msftncsi.com` 添加微软专用规则。
+- Windows 服务需要由客户端实际接管流量。客户端未接管的连接、点对点传递优化、企业专用终结点和独立运营的中国区服务不保证命中。生成器不会修改 Windows 更新设置或主动下载更新。
+- 规则参考微软的 [Microsoft 365 终结点](https://learn.microsoft.com/en-us/microsoft-365/enterprise/urls-and-ip-address-ranges)、[Azure 门户地址](https://learn.microsoft.com/en-us/azure/azure-portal/azure-portal-safelist-urls)、[Edge 终结点](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-endpoints)和[传递优化说明](https://learn.microsoft.com/en-us/windows/deployment/do/waas-delivery-optimization-faq)。
 
 ## 手机配置导出
 
@@ -481,7 +499,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `ping0` | Ping0 主站、IPv4 / IPv6 查询等子域名 → CHAIN |
 | `google-ai` | Gemini、AI Studio、Gemini API、NotebookLM、Vertex AI、Code Assist、Antigravity 等 → CHAIN |
 | `google` | Google 地区域名、YouTube 视频 CDN、Antigravity、Gmail、Gemini、Workspace、Cloud 和 Google IP → CHAIN |
-| `platform-*` | 九个可选的[平台分流包](#海外平台分流) → CHAIN，优先于国内规则 |
+| `platform-*` | 十个可选的[平台分流包](#海外平台分流) → CHAIN，优先于国内规则 |
 | `cn-direct` | B 站等国内常用 + `GEOSITE,CN` / `GEOIP,CN` → DIRECT |
 | `MATCH` | → **HOP1**（其余境外走机场） |
 

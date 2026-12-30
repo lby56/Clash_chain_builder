@@ -1,6 +1,6 @@
 id: default
 name: 默认分流（海外主流平台走第二跳）
-version: 5
+version: 6
 description: >
   AI、Google、Ping0 和勾选的海外主流平台使用固定落地。
   内网与国内常用站直连，其余境外流量走第一跳。
@@ -21,6 +21,7 @@ compose:
   - platform-media
   - platform-dev
   - platform-work
+  - platform-microsoft
   - platform-shopping
   - platform-games
   - platform-info

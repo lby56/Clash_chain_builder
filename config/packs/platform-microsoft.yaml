@@ -1,0 +1,196 @@
+id: platform-microsoft
+name: 微软服务
+description: 微软账号、微软 365、Copilot、Bing、Edge、OneDrive、Azure、Visual Studio、Xbox、商店和 Windows 更新
+target: hop2
+priority: 290
+version: 1
+sources:
+  - https://learn.microsoft.com/en-us/microsoft-365/enterprise/urls-and-ip-address-ranges
+  - https://learn.microsoft.com/en-us/azure/azure-portal/azure-portal-safelist-urls
+  - https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-endpoints
+  - https://learn.microsoft.com/en-us/windows/privacy/windows-11-endpoints-non-enterprise-editions
+  - https://learn.microsoft.com/en-us/windows/deployment/do/waas-delivery-optimization-faq
+  - https://github.com/v2fly/domain-list-community/tree/2c22408bf551d648cad456c14499ca7a508e8952/data
+
+# This category also works on its own. Shared suffixes with work, info,
+# games and dev are deduplicated by merge_packs. Keep unrelated Azure
+# customer storage, CDN roots and Windows connectivity probes out.
+domains:
+  # Microsoft account, Entra ID, authentication and account recovery
+  - microsoft.com
+  - microsoft.net
+  - microsoftonline.com
+  - microsoftonline-p.com
+  - microsoftonline-p.net
+  - microsoftazuread-sso.com
+  - microsoftaccountguard.com
+  - msftauth.net
+  - msftauthimages.net
+  - msauth.net
+  - msauthimages.net
+  - msidentity.com
+  - msftidentity.com
+  - msftstatic.com
+  - live.com
+  - live.net
+  - passport.net
+  - login.windows.net
+  - graph.windows.net
+  - enterpriseregistration.windows.net
+  - accesscontrol.windows.net
+  - onmicrosoft.com
+  - aadrm.com
+  - azurerms.com
+  - phonefactor.net
+  - aka.ms
+  - s-microsoft.com
+  - s-msft.com
+  - gfx.ms
+  # Microsoft 365, Exchange, Outlook, Teams and collaboration
+  - microsoft365.com
+  - office.com
+  - office.net
+  - office365.com
+  - msocdn.com
+  - cloud.microsoft
+  - static.microsoft
+  - content.microsoft
+  - usercontent.microsoft
+  - mx.microsoft
+  - microsoftcloud.com
+  - outlook.com
+  - hotmail.com
+  - hotmail.net
+  - hotmail.co
+  - hotmail.eu
+  - hotmail.org
+  - microsoftteams.com
+  - skype.com
+  - skype.net
+  - skypeassets.com
+  - skypeassets.net
+  - lync.com
+  - sfbassets.com
+  - sfbassets.net
+  - microsoftstream.com
+  - microsoftpersonalcontent.com
+  - onenote.com
+  - onenote.net
+  - o365weve.com
+  - svc.ms
+  - sway.com
+  - sway-cdn.com
+  - yammer.com
+  - officehomeblobs.blob.core.windows.net
+  # OneDrive and SharePoint
+  - onedrive.com
+  - onedrive.net
+  - onedrive.org
+  - onedrive.co.uk
+  - onedrive.co
+  - onedrive.eu
+  - 1drv.com
+  - 1drv.ms
+  - sfx.ms
+  - livefilestore.com
+  - sharepoint.com
+  - sharepointonline.com
+  - sharepoint-df.com
+  - spo-msedge.net
+  - spoprod-a.akamaihd.net
+  # Copilot, Bing, MSN, Edge and translation
+  - copilot.com
+  - bing.com
+  - bing.net
+  - bingapis.com
+  - bingstatic.com
+  - bingvisualsearch.com
+  - microsofttranslator.com
+  - msn.com
+  - msn.net
+  - s-msn.com
+  - virtualearth.net
+  - microsoftedge.com
+  - microsoftedgeinsider.com
+  - msedge.net
+  - a-msedge.net
+  - c-msedge.net
+  - l-msedge.net
+  - s-msedge.net
+  - t-msedge.net
+  - s-dc-msedge.net
+  - edgeassetservice.azureedge.net
+  - img-s-msn-com.akamaized.net
+  - img-prod-cms-rt-microsoft-com.akamaized.net
+  - widgetcdn.azureedge.net
+  - widgetservice.azurefd.net
+  # Azure portal, Azure AI, DevOps, management and monitoring
+  - azure.com
+  - portal.azure.net
+  - hosting.partners.azure.net
+  - windowsazure.com
+  - azurecomcdn.net
+  - azure.status.microsoft
+  - azconfig.io
+  - api.loganalytics.io
+  - applicationinsights.io
+  - applicationinsights.net
+  - dev.azuresynapse.net
+  - asazure.windows.net
+  - subscriptionrp.trafficmanager.net
+  - catalogartifact.azureedge.net
+  - cloudappsecurity.com
+  - azuredevopslaunch.com
+  # Power Platform, Dynamics, analytics
+  - powerapps.com
+  - powerappscdn.net
+  - powerautomate.com
+  - powerbi.com
+  - dynamics.com
+  - analysis.windows.net
+  # Microsoft Store, Windows and Surface
+  - microsoftstore.com
+  - microsoftstore.com.hk
+  - onestore.ms
+  - windowsmarketplace.com
+  - microsoftuwp.com
+  - windows.com
+  - windowssearch.com
+  - surface.com
+  # Visual Studio, VS Code and .NET tooling
+  - visualstudio.com
+  - visualstudio.net
+  - vsassets.io
+  - vscode.dev
+  - vscode-cdn.net
+  - vscode-unpkg.net
+  - vscode-webview.net
+  - vscodeedu.com
+  - vscodeedu.app
+  - nuget.org
+  - dot.net
+  - asp.net
+  - aspnetcdn.com
+  - msdn.com
+  - appcenter.ms
+  - powershellgallery.com
+  - sysinternals.com
+  # Xbox, Game Pass and Minecraft
+  - xbox.com
+  - xboxlive.com
+  - xboxservices.com
+  - xboxab.com
+  - xboxab.net
+  - xboxplayanywhere.com
+  - gamepass.com
+  - xbx.lv
+  - xboxgamepass.com
+  - xboxgamestudios.com
+  - xboxstudios.com
+  - xboxone.com
+  - xbox360.com
+  - minecraft.net
+  - minecraftservices.com
+  - mojang.com
+  # Windows Update and Delivery Optimization
+  - windowsupdate.com

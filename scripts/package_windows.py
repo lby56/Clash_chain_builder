@@ -53,7 +53,7 @@ def package():
 双击 ClashChainBuilder.exe 打开桌面界面。请保留 chain_builder、config 和 scripts。
 首次运行时，如果缺少依赖，会用 uv 或 pip 将依赖安装到当前目录的 .packages。
 命令行示例  .\\chain-builder.exe gui --hop1-count 3
-默认分流中有九类海外平台走固定落地。视频、下载和游戏更新也可能消耗落地流量。
+默认分流中有十类海外平台走固定落地。微软服务包括商店、Windows 和 Office 更新，下载将消耗落地流量。
 点「平台分流」调整类别。保留旧版分流可使用  .\\chain-builder.exe gui --platforms none
 开启手机导出  .\\chain-builder.exe gui --also-android --also-ios
 也可在窗口左下方勾选 Android 或 iOS 小火箭，或在右上方选择单独生成手机配置。
